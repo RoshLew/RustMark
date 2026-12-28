@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+<<<<<<< Updated upstream
 use windows::Win32::Graphics::Gdi::{DeleteDC, HDC};
 use windows::Win32::UI::Controls::Dialogs::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
@@ -78,6 +79,28 @@ pub fn editor_text(s: &str) -> String {
     text::convert_line_endings(s, LineEnding::Lf).replace('\u{b}', " ")
 }
 
+=======
+use windows::Win32::Graphics::Gdi::DeleteDC;
+use windows::Win32::UI::Controls::Dialogs::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+
+use rustmark_core::config::{self, Theme};
+use rustmark_core::text::{self, Encoding, LineEnding};
+use rustmark_core::{export, office};
+
+use crate::app::{name_of, App, Side};
+use crate::commands as c;
+use crate::editor::{self, View};
+use crate::win::*;
+use crate::{dialogs, system};
+
+const HTML: &[(&str, &str)] = &[("Web page", "*.html;*.htm"), ("All files", "*.*")];
+
+fn same_file(a: &Path, b: &Path) -> bool {
+    a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+}
+
+>>>>>>> Stashed changes
 impl App {
     /// Reads a file as `\n`-separated text, reporting problems to the user.
     fn read(&self, path: &Path) -> Result<(String, Encoding, LineEnding), String> {
@@ -96,6 +119,7 @@ impl App {
             s = s.replace('\0', " ");
             self.msgbox("This file contains NUL characters, which were replaced with spaces.", MB_OK | MB_ICONWARNING);
         }
+<<<<<<< Updated upstream
         Ok((editor_text(&s), enc, eol))
     }
 
@@ -137,6 +161,10 @@ impl App {
             send(d.edit, EM_SETMODIFY, 0, 0);
             self.refresh();
         }
+=======
+        // Vertical tabs would be read back from the editor as something else.
+        Ok((text::convert_line_endings(&s, LineEnding::Lf).replace('\u{b}', " "), enc, eol))
+>>>>>>> Stashed changes
     }
 
     /// Fills the current (new) tab without leaving an undo step.
@@ -176,6 +204,7 @@ impl App {
         let open = self.docs.borrow().iter().position(|d| d.path.as_ref().is_some_and(|p| same_file(p, &path)));
         if let Some(i) = open {
             self.select_tab(i);
+<<<<<<< Updated upstream
             self.sync_with_disk();
             return Ok(i);
         }
@@ -184,6 +213,10 @@ impl App {
         }
         // Taken before reading, so that a change during the read is noticed.
         let stamp = disk_stamp(&path);
+=======
+            return Ok(i);
+        }
+>>>>>>> Stashed changes
         let (content, enc, eol) = self.read(&path)?;
         self.blank_tab();
         let i = self.cur.get();
@@ -191,13 +224,17 @@ impl App {
             d.path = Some(path.clone());
             d.enc = enc;
             d.eol = eol;
+<<<<<<< Updated upstream
             d.stamp = stamp;
+=======
+>>>>>>> Stashed changes
         }
         self.load(&content);
         self.remember(&path);
         Ok(i)
     }
 
+<<<<<<< Updated upstream
     /// Converts a PDF or Office document and opens the result as an unsaved
     /// Markdown document. The original file is never written.
     fn open_converted(&self, path: &Path) -> Result<usize, String> {
@@ -236,6 +273,8 @@ impl App {
         result
     }
 
+=======
+>>>>>>> Stashed changes
     pub fn write_file(&self, i: usize, path: &Path) -> bool {
         let Some(d) = self.doc(i) else { return false };
         let target = rustmark_core::files::canonical(path);
@@ -244,6 +283,7 @@ impl App {
             self.error(&format!("{} is open in another tab. Close that tab first, or choose another name.", target.display()));
             return false;
         }
+<<<<<<< Updated upstream
         let own = d.path.as_ref().is_some_and(|p| same_file(p, &target));
         if own && d.stamp.is_some() && disk_stamp(&target).is_some_and(|now| Some(now) != d.stamp) {
             let m = format!("{} was changed by another program.\n\nOverwrite those changes?", target.display());
@@ -251,6 +291,8 @@ impl App {
                 return false;
             }
         }
+=======
+>>>>>>> Stashed changes
         let s = text::convert_line_endings(&edit_text(d.edit), d.eol);
         let (mut bytes, lossy) = text::encode(&s, d.enc);
         let mut enc = d.enc;
@@ -272,6 +314,7 @@ impl App {
         let path = rustmark_core::files::canonical(path);
         if let Some(d) = self.docs.borrow_mut().get_mut(i) {
             d.path = Some(path.clone());
+<<<<<<< Updated upstream
             d.source = None;
             d.enc = enc;
             d.stamp = disk_stamp(&path);
@@ -283,6 +326,12 @@ impl App {
         if defines_book && self.side.get() == Side::Book && self.settings.borrow().sidebar {
             self.show_side(Side::Book);
         }
+=======
+            d.enc = enc;
+        }
+        send(d.edit, EM_SETMODIFY, 0, 0);
+        self.remember(&path);
+>>>>>>> Stashed changes
         // Saving the settings file applies it.
         if same_file(&path, &rustmark_core::files::canonical(&config::config_dir().join("settings.ini"))) {
             self.reload_settings();
@@ -311,7 +360,11 @@ impl App {
 
     fn save_as(&self, i: usize) -> bool {
         let Some(d) = self.doc(i) else { return false };
+<<<<<<< Updated upstream
         let name = d.named().map_or_else(|| "Untitled.md".into(), |p| p.to_string_lossy().into_owned());
+=======
+        let name = d.path.as_ref().map_or_else(|| "Untitled.md".into(), |p| p.to_string_lossy().into_owned());
+>>>>>>> Stashed changes
         match dialogs::save_file(self.hwnd.get(), &name, dialogs::DOCUMENTS, "md") {
             Some(p) => self.write_file(i, &p),
             None => false,
@@ -325,13 +378,19 @@ impl App {
         {
             return;
         }
+<<<<<<< Updated upstream
         let stamp = disk_stamp(&path);
+=======
+>>>>>>> Stashed changes
         if let Ok((content, enc, eol)) = self.read(&path) {
             let i = self.cur.get();
             if let Some(d) = self.docs.borrow_mut().get_mut(i) {
                 d.enc = enc;
                 d.eol = eol;
+<<<<<<< Updated upstream
                 d.stamp = stamp;
+=======
+>>>>>>> Stashed changes
             }
             self.load(&content);
         }
@@ -339,9 +398,12 @@ impl App {
 
     /// Imports a file as a new, unsaved Markdown document.
     pub fn import(&self, path: &Path, html: bool) -> bool {
+<<<<<<< Updated upstream
         if convert::is_convertible(path) {
             return self.open_converted(&rustmark_core::files::canonical(path)).is_ok();
         }
+=======
+>>>>>>> Stashed changes
         let Ok((content, _, _)) = self.read(path) else { return false };
         let content = if html {
             match htmd::convert(&content) {
@@ -362,7 +424,11 @@ impl App {
     }
 
     fn title(&self) -> String {
+<<<<<<< Updated upstream
         let name = name_of(&self.current().named());
+=======
+        let name = name_of(&self.current().path);
+>>>>>>> Stashed changes
         name.rsplit_once('.').map_or(name.clone(), |n| n.0.to_owned())
     }
 
@@ -375,9 +441,44 @@ impl App {
             c::EXPORT_PDF => return self.export_pdf(path),
             c::EXPORT_HTML => export::page(&title, &export::body_html(&md_, |u| u.to_owned()), &css).into_bytes(),
             c::EXPORT_HTML_ASSETS => {
+<<<<<<< Updated upstream
                 let mut assets = Assets::beside(path);
                 let body = export::body_html(&md_, |url| assets.add(self.resolve(url), url));
                 assets.check()?;
+=======
+                let folder = format!("{}_assets", path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default());
+                let dir = path.with_file_name(&folder);
+                let mut copied: Vec<(PathBuf, String)> = Vec::new();
+                let mut failed = Vec::new();
+                let body = export::body_html(&md_, |url| {
+                    let source = self.resolve(url);
+                    // Only pictures: a document from elsewhere must not be able to
+                    // gather other files into the folder.
+                    let picture = source.extension().is_some_and(|e| {
+                        ["png", "jpg", "jpeg", "gif", "bmp", "svg", "webp", "ico", "tif", "tiff", "avif"].iter().any(|x| e.eq_ignore_ascii_case(x))
+                    });
+                    if url.contains("://") || url.starts_with("data:") || !picture || !source.is_file() {
+                        return url.to_owned();
+                    }
+                    let name = match copied.iter().find(|c| c.0 == source) {
+                        Some(c) => c.1.clone(),
+                        None => {
+                            let base = source.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                            // Two images may share a file name.
+                            let name = if copied.iter().any(|c| c.1.eq_ignore_ascii_case(&base)) { format!("{}-{base}", copied.len()) } else { base };
+                            if std::fs::create_dir_all(&dir).and_then(|()| std::fs::copy(&source, dir.join(&name))).is_err() {
+                                failed.push(source.display().to_string());
+                            }
+                            copied.push((source, name.clone()));
+                            name
+                        }
+                    };
+                    export::path_destination(&format!("{folder}/{name}"))
+                });
+                if !failed.is_empty() {
+                    return Err(format!("Some images could not be copied:\n{}", failed.join("\n")));
+                }
+>>>>>>> Stashed changes
                 export::page(&title, &body, &css).into_bytes()
             }
             c::EXPORT_TEXT => text::convert_line_endings(&export::plain(&md_), LineEnding::Crlf).into_bytes(),
@@ -389,7 +490,11 @@ impl App {
     }
 
     /// The export style sheet, in the colours of the current theme.
+<<<<<<< Updated upstream
     pub fn css(&self) -> String {
+=======
+    fn css(&self) -> String {
+>>>>>>> Stashed changes
         let t = self.theme.borrow();
         format!(
             "{}\nbody{{font-family:'{}',sans-serif;color:#{:06x};background:#{:06x}}}\nh1,h2,h3,h4,h5,h6{{color:#{:06x}}}a{{color:#{:06x}}}\ncode,pre{{font-family:'{}',monospace;background:#{:06x}}}mark{{background:#{:06x}}}",
@@ -416,6 +521,7 @@ impl App {
         }
     }
 
+<<<<<<< Updated upstream
     /// The current document rendered from HTML into a PDF, as printed.
     fn render_pdf(&self, size: (f64, f64)) -> Result<Vec<u8>, String> {
         let md_ = self.source();
@@ -451,6 +557,42 @@ impl App {
     /// Shows the print dialog and prints the PDF that `render` makes for the
     /// chosen paper.
     pub fn print_dialog(&self, title: &str, render: impl FnOnce((f64, f64)) -> Result<Vec<u8>, String>) {
+=======
+    /// Prints a copy styled as a finished page: light colours, no syntax.
+    fn print_copy<T>(&self, f: impl FnOnce(&App) -> T) -> T {
+        let content = self.source();
+        let back = self.cur.get();
+        self.new_tab();
+        let e = self.edit();
+        send(e, EM_SETZOOM, 0, 0);
+        edit_insert(e, &content);
+        edit_set_sel(e, 0, 0);
+        let theme = Theme::built_in("Light");
+        let view = View { theme: &theme, source: false, focus: false };
+        editor::restyle(e, &view, None, &mut Vec::new());
+        self.printing.set(true);
+        let result = f(self);
+        self.printing.set(false);
+        send(e, EM_SETMODIFY, 0, 0);
+        let temp = self.cur.get();
+        self.close_tab(temp);
+        self.select_tab(back);
+        result
+    }
+
+    fn export_pdf(&self, path: &Path) -> Result<(), String> {
+        let hdc = system::pdf_printer().ok_or("PDF export needs the \"Microsoft Print to PDF\" printer, which is not installed.")?;
+        let margins = self.settings.borrow().margins;
+        let title = self.title();
+        let result = self.print_copy(|a| system::print(hdc, a.edit(), &title, margins, Some(path)));
+        unsafe {
+            let _ = DeleteDC(hdc);
+        }
+        result.map(|_| ())
+    }
+
+    fn print(&self) {
+>>>>>>> Stashed changes
         let mut pd: PRINTDLGW = unsafe { std::mem::zeroed() };
         pd.lStructSize = std::mem::size_of::<PRINTDLGW>() as u32;
         pd.hwndOwner = self.hwnd.get();
@@ -464,7 +606,13 @@ impl App {
         self.devmode.set(pd.hDevMode.0 as usize);
         self.devnames.set(pd.hDevNames.0 as usize);
         let hdc = pd.hDC;
+<<<<<<< Updated upstream
         let result = render(print::paper(hdc)).and_then(|pdf| print::pdf_on(hdc, title, pdf, None));
+=======
+        let margins = self.settings.borrow().margins;
+        let title = self.title();
+        let result = self.print_copy(|a| system::print(hdc, a.edit(), &title, margins, None));
+>>>>>>> Stashed changes
         unsafe {
             let _ = DeleteDC(hdc);
         }
@@ -564,11 +712,14 @@ impl App {
                 }
             }
             c::REVERT => self.revert(),
+<<<<<<< Updated upstream
             c::IMPORT_DOCUMENT => {
                 if let Some(p) = dialogs::open_files(self.hwnd.get(), dialogs::CONVERTIBLE).into_iter().next() {
                     let _ = self.open_path(&p);
                 }
             }
+=======
+>>>>>>> Stashed changes
             c::IMPORT_MD | c::IMPORT_TEXT | c::IMPORT_HTML => {
                 let types = if cmd == c::IMPORT_HTML { HTML } else { dialogs::DOCUMENTS };
                 if let Some(p) = dialogs::open_files(self.hwnd.get(), types).into_iter().next() {
@@ -582,7 +733,11 @@ impl App {
                     self.settings.borrow_mut().margins = m;
                 }
             }
+<<<<<<< Updated upstream
             c::PRINT => self.print_dialog(&self.title(), |size| self.render_pdf(size)),
+=======
+            c::PRINT => self.print(),
+>>>>>>> Stashed changes
             c::PREFERENCES => {
                 self.save_settings();
                 let _ = self.open_path(&config::config_dir().join("settings.ini"));

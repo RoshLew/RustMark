@@ -28,9 +28,12 @@ fn filter(pairs: &[(&str, &str)]) -> Vec<u16> {
 
 pub const DOCUMENTS: &[(&str, &str)] = &[("Markdown and text", "*.md;*.markdown;*.mdown;*.txt"), ("All files", "*.*")];
 
+<<<<<<< Updated upstream
 pub const CONVERTIBLE: &[(&str, &str)] =
     &[("PDF, Office, e-mail and e-book", "*.pdf;*.docx;*.pptx;*.xlsx;*.xls;*.msg;*.epub"), ("All files", "*.*")];
 
+=======
+>>>>>>> Stashed changes
 pub fn open_files(owner: HWND, types: &[(&str, &str)]) -> Vec<PathBuf> {
     let mut buf = vec![0u16; 65536];
     let f = filter(types);

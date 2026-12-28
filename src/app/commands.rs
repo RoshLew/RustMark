@@ -20,7 +20,11 @@ macro_rules! ids {
 
 ids!(100;
     NEW, NEW_WINDOW, OPEN, OPEN_FOLDER, OPEN_QUICKLY, CLEAR_RECENT, CLOSE, SAVE, SAVE_AS, SAVE_ALL, REVERT,
+<<<<<<< Updated upstream
     IMPORT_MD, IMPORT_HTML, IMPORT_TEXT, IMPORT_DOCUMENT, EXPORT_PDF, EXPORT_HTML, EXPORT_HTML_ASSETS, EXPORT_TEXT, EXPORT_DOCX, EXPORT_EPUB,
+=======
+    IMPORT_MD, IMPORT_HTML, IMPORT_TEXT, EXPORT_PDF, EXPORT_HTML, EXPORT_HTML_ASSETS, EXPORT_TEXT, EXPORT_DOCX, EXPORT_EPUB,
+>>>>>>> Stashed changes
     PAGE_SETUP, PRINT, PREFERENCES, EXIT,
     UNDO, REDO, CUT, COPY, COPY_MD, COPY_HTML, COPY_PLAIN, PASTE, PASTE_PLAIN, DELETE, SELECT_ALL,
     SEL_WORD, SEL_LINE, SEL_PARA, SEL_SCOPE, FIND, FIND_NEXT, FIND_PREV, REPLACE,
@@ -35,7 +39,10 @@ ids!(100;
     TOGGLE_TOOLBAR, TOGGLE_STATUS, WORD_COUNT, ZOOM_IN, ZOOM_OUT, ZOOM_RESET, FULL_SCREEN, ON_TOP,
     THEME_SYSTEM, THEMES_FOLDER, THEMES_RELOAD,
     TAB_NEXT, TAB_PREV, ESCAPE, ABOUT,
+<<<<<<< Updated upstream
     BOOK_NEW, BOOK_CONTENTS, BOOK_PREV, BOOK_NEXT, BOOK_PDF, BOOK_HTML, BOOK_DOCX, BOOK_EPUB, BOOK_PRINT, SEARCH_FILES,
+=======
+>>>>>>> Stashed changes
 );
 
 pub const RECENT_FILE: u16 = 1000;
@@ -108,7 +115,11 @@ pub fn menu_bar(recent_files: &[PathBuf], recent_folders: &[PathBuf], themes: &[
             Cmd(SAVE_ALL, "Save A&ll"),
             Cmd(REVERT, "Re&vert to Saved"),
             Sep,
+<<<<<<< Updated upstream
             Sub("&Import", vec![Cmd(IMPORT_MD, "&Markdown..."), Cmd(IMPORT_HTML, "&HTML..."), Cmd(IMPORT_TEXT, "Plain &Text..."), Cmd(IMPORT_DOCUMENT, "PDF or &Office Document...")]),
+=======
+            Sub("&Import", vec![Cmd(IMPORT_MD, "&Markdown..."), Cmd(IMPORT_HTML, "&HTML..."), Cmd(IMPORT_TEXT, "Plain &Text...")]),
+>>>>>>> Stashed changes
             Sub("E&xport", vec![
                 Cmd(EXPORT_PDF, "&PDF..."),
                 Cmd(EXPORT_HTML, "&HTML..."),
@@ -149,7 +160,10 @@ pub fn menu_bar(recent_files: &[PathBuf], recent_folders: &[PathBuf], themes: &[
             Cmd(FIND_NEXT, "Find &Next\tF3"),
             Cmd(FIND_PREV, "Find Pre&vious\tShift+F3"),
             Cmd(REPLACE, "R&eplace...\tCtrl+H"),
+<<<<<<< Updated upstream
             Cmd(SEARCH_FILES, "Search in F&older...\tCtrl+Shift+F"),
+=======
+>>>>>>> Stashed changes
             Sep,
             Sub("&Jump To", vec![
                 Cmd(JUMP_TOP, "Jump to &Top"),
@@ -272,6 +286,7 @@ pub fn menu_bar(recent_files: &[PathBuf], recent_folders: &[PathBuf], themes: &[
             Cmd(FULL_SCREEN, "Full S&creen\tF11"),
             Cmd(ON_TOP, "Always o&n Top"),
         ]),
+<<<<<<< Updated upstream
         Sub("&Book", vec![
             Cmd(BOOK_NEW, "&New Book..."),
             Cmd(BOOK_CONTENTS, "&Contents in Sidebar"),
@@ -287,6 +302,8 @@ pub fn menu_bar(recent_files: &[PathBuf], recent_folders: &[PathBuf], themes: &[
             ]),
             Cmd(BOOK_PRINT, "P&rint Book..."),
         ]),
+=======
+>>>>>>> Stashed changes
         Sub("&Themes", theme_items),
         Sub("&Help", vec![Cmd(ABOUT, "&About RustMark")]),
     ];
@@ -304,7 +321,10 @@ pub fn accelerators() -> HACCEL {
         (c, ch(b'Z'), UNDO), (c, ch(b'Y'), REDO), (c, ch(b'X'), CUT), (c, ch(b'C'), COPY), (c, VK_INSERT, COPY),
         (c, ch(b'V'), PASTE), (s, VK_INSERT, PASTE), (s, VK_DELETE, CUT), (c | s, ch(b'V'), PASTE_PLAIN), (c, ch(b'A'), SELECT_ALL),
         (c, ch(b'F'), FIND), (0, VK_F3, FIND_NEXT), (s, VK_F3, FIND_PREV), (c, ch(b'H'), REPLACE),
+<<<<<<< Updated upstream
         (c | s, ch(b'F'), SEARCH_FILES), (a, VK_PRIOR, BOOK_PREV), (a, VK_NEXT, BOOK_NEXT),
+=======
+>>>>>>> Stashed changes
         (a, VK_UP, MOVE_UP), (a, VK_DOWN, MOVE_DOWN), (0, VK_F7, SPELL_CHECK),
         (c, ch(b'0'), PARAGRAPH), (c, ch(b'1'), H1), (c, ch(b'2'), H2), (c, ch(b'3'), H3),
         (c, ch(b'4'), H4), (c, ch(b'5'), H5), (c, ch(b'6'), H6),

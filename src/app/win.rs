@@ -12,7 +12,10 @@ pub const EM_GETMODIFY: u32 = 0x00B8;
 pub const EM_SETMODIFY: u32 = 0x00B9;
 pub const EM_REPLACESEL: u32 = 0x00C2;
 pub const EM_UNDO: u32 = 0x00C7;
+<<<<<<< Updated upstream
 pub const EM_GETRECT: u32 = 0x00B2;
+=======
+>>>>>>> Stashed changes
 pub const EM_SETRECT: u32 = 0x00B3;
 pub const EM_CANUNDO: u32 = 0x00C6;
 pub const EM_EMPTYUNDOBUFFER: u32 = 0x00CD;

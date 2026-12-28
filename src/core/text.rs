@@ -257,6 +257,7 @@ pub fn replace_all(text: &str, find: &str, repl: &str, match_case: bool, whole_w
     (out, count)
 }
 
+<<<<<<< Updated upstream
 /// A line that holds a search term. `column` and `length` are in UTF-16 units.
 #[derive(Debug, PartialEq)]
 pub struct Match {
@@ -284,6 +285,8 @@ pub fn search(text: &str, query: &str) -> Vec<Match> {
         .collect()
 }
 
+=======
+>>>>>>> Stashed changes
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -372,6 +375,7 @@ mod tests {
     }
 
     #[test]
+<<<<<<< Updated upstream
     fn search_reports_editor_positions() {
         let m = search("none\n  😀 Word, word\n", "WORD");
         assert_eq!(m, [Match { line: 1, column: 5, length: 4, text: "😀 Word, word".into() }]);
@@ -379,6 +383,8 @@ mod tests {
     }
 
     #[test]
+=======
+>>>>>>> Stashed changes
     fn replace_all_options() {
         assert_eq!(replace_all("Cat cat CAT", "cat", "dog", false, false), ("dog dog dog".into(), 3));
         assert_eq!(replace_all("Cat cat CAT", "cat", "dog", true, false), ("Cat dog CAT".into(), 1));

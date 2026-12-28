@@ -29,8 +29,11 @@ pub struct Settings {
     pub margins: [i32; 4],
     pub recent_files: Vec<PathBuf>,
     pub recent_folders: Vec<PathBuf>,
+<<<<<<< Updated upstream
     /// Path of `markitdown.exe`; empty to search for it.
     pub markitdown: String,
+=======
+>>>>>>> Stashed changes
 }
 
 impl Default for Settings {
@@ -49,7 +52,10 @@ impl Default for Settings {
             margins: [1000; 4],
             recent_files: Vec::new(),
             recent_folders: Vec::new(),
+<<<<<<< Updated upstream
             markitdown: String::new(),
+=======
+>>>>>>> Stashed changes
         }
     }
 }
@@ -67,7 +73,11 @@ pub fn remember(list: &mut Vec<PathBuf>, path: &Path) {
 impl Settings {
     pub fn to_ini(&self) -> String {
         let mut s = format!(
+<<<<<<< Updated upstream
             "theme={}\nzoom={}\nsidebar={}\ntoolbar={}\nstatus_bar={}\nsource_mode={}\nsplit={}\nalways_on_top={}\nmaximized={}\nmargins={}\nmarkitdown={}\n",
+=======
+            "theme={}\nzoom={}\nsidebar={}\ntoolbar={}\nstatus_bar={}\nsource_mode={}\nsplit={}\nalways_on_top={}\nmaximized={}\nmargins={}\n",
+>>>>>>> Stashed changes
             self.theme,
             self.zoom,
             self.sidebar,
@@ -77,8 +87,12 @@ impl Settings {
             self.split,
             self.always_on_top,
             self.maximized,
+<<<<<<< Updated upstream
             self.margins.map(|m| m.to_string()).join(","),
             self.markitdown
+=======
+            self.margins.map(|m| m.to_string()).join(",")
+>>>>>>> Stashed changes
         );
         if let Some((x, y, w, h)) = self.window {
             s.push_str(&format!("window={x},{y},{w},{h}\n"));
@@ -111,7 +125,10 @@ impl Settings {
                 "split" => s.split = flag(s.split),
                 "always_on_top" => s.always_on_top = flag(s.always_on_top),
                 "maximized" => s.maximized = flag(s.maximized),
+<<<<<<< Updated upstream
                 "markitdown" => s.markitdown = v.trim_matches('"').into(),
+=======
+>>>>>>> Stashed changes
                 "margins" => {
                     if let [a, b, c, d] = nums()[..] {
                         if [a, b, c, d].iter().all(|m| (0..=5000).contains(m)) {
@@ -313,6 +330,7 @@ pub fn documents(root: &Path, limit: usize) -> Vec<PathBuf> {
             } else if is_document(&e.path()) {
                 out.push(e.path());
                 if out.len() >= limit {
+<<<<<<< Updated upstream
                     break;
                 }
             }
@@ -320,6 +338,12 @@ pub fn documents(root: &Path, limit: usize) -> Vec<PathBuf> {
         if out.len() >= limit {
             break;
         }
+=======
+                    return out;
+                }
+            }
+        }
+>>>>>>> Stashed changes
     }
     out.sort();
     out

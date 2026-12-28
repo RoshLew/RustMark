@@ -31,6 +31,14 @@ pub fn canonical(path: &Path) -> PathBuf {
     }
 }
 
+<<<<<<< Updated upstream
+=======
+/// Whether `path` names a Rich Text file, which can keep formatting.
+pub fn is_rtf(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("rtf"))
+}
+
+>>>>>>> Stashed changes
 fn wide_path(p: &Path) -> Vec<u16> {
     p.as_os_str().encode_wide().chain(std::iter::once(0)).collect()
 }
@@ -80,7 +88,11 @@ mod tests {
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
+<<<<<<< Updated upstream
         let dir = std::env::temp_dir().join(format!("rustmark_files_{name}_{}", std::process::id()));
+=======
+        let dir = std::env::temp_dir().join(format!("notepad_rs_files_{name}_{}", std::process::id()));
+>>>>>>> Stashed changes
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir

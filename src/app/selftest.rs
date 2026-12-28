@@ -3,19 +3,26 @@
 
 use std::path::Path;
 
+<<<<<<< Updated upstream
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     CreateCompatibleBitmap, CreateCompatibleDC, CreateDCW, DeleteDC, DeleteObject, GetDC, GetPixel, PatBlt, ReleaseDC, SelectObject, WHITENESS,
 };
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
+=======
+use windows::Win32::Foundation::{POINT, RECT};
+>>>>>>> Stashed changes
 use windows::Win32::UI::Controls::RichEdit::{CFE_BOLD, CFE_HIDDEN};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::app::{self, App, Side};
 use crate::commands as c;
 use crate::editor;
+<<<<<<< Updated upstream
 use crate::render;
+=======
+>>>>>>> Stashed changes
 use crate::win::*;
 
 #[derive(Default)]
@@ -141,6 +148,7 @@ fn run_all(a: &App, t: &mut T, dir: &Path) {
     a.enter(false);
     t.eq("enter on an empty item ends it", a.source(), "- [ ] word\n".to_string());
 
+<<<<<<< Updated upstream
     set(a, "- kept");
     caret(a, 2);
     a.enter(false);
@@ -150,6 +158,8 @@ fn run_all(a: &App, t: &mut T, dir: &Path) {
     a.command(c::CODE_INDENT);
     t.eq("auto indent keeps odd whitespace", a.source(), "```\n    a\n\u{a0}b\n```".to_string());
 
+=======
+>>>>>>> Stashed changes
     set(a, "");
     *a.auto_text.borrow_mut() = Some("2x3".into());
     a.command(c::TABLE_INSERT);
@@ -197,6 +207,7 @@ fn run_all(a: &App, t: &mut T, dir: &Path) {
         let ok = a.export_to(cmd, &p).is_ok() && std::fs::read(&p).is_ok_and(|b| b.starts_with(magic));
         t.check(&format!("export {name}"), ok);
     }
+<<<<<<< Updated upstream
     let pdf = dir.join("out.pdf");
     let exported = a.export_to(c::EXPORT_PDF, &pdf);
     t.eq("export PDF succeeds", exported, Ok(()));
@@ -217,11 +228,28 @@ fn run_all(a: &App, t: &mut T, dir: &Path) {
         }
         _ => println!("SKIP printing: no \"Microsoft Print to PDF\" printer"),
     }
+=======
+    let tabs = a.docs.borrow().len();
+    let pdf = dir.join("out.pdf");
+    match a.export_to(c::EXPORT_PDF, &pdf) {
+        Ok(()) => {
+            // The print spooler finishes the file after the call returns.
+            let ready = (0..100).any(|_| {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                std::fs::read(&pdf).is_ok_and(|b| b.starts_with(b"%PDF"))
+            });
+            t.check("export PDF", ready);
+        }
+        Err(e) => println!("SKIP PDF export: {e}"),
+    }
+    t.eq("printing leaves no extra tab", a.docs.borrow().len(), tabs);
+>>>>>>> Stashed changes
     t.check("import HTML", a.import(&dir.join("out.html"), true) && a.source().contains("# Saved"));
     a.auto_answer.set(Some(IDNO.0));
     a.close_tab(a.cur.get());
     a.auto_answer.set(Some(IDOK.0));
 
+<<<<<<< Updated upstream
     // --- conversion by MarkItDown --------------------------------------------------
     if rustmark_core::convert::find("").is_some() {
         let docx = dir.join("out.docx");
@@ -237,6 +265,8 @@ fn run_all(a: &App, t: &mut T, dir: &Path) {
         println!("SKIP conversion: markitdown.exe was not found");
     }
 
+=======
+>>>>>>> Stashed changes
     // --- navigation and view ------------------------------------------------------
     set(a, "# A\n\ntext\n\n## B\n\nmore\n\n# C");
     a.show_side(Side::Outline);
@@ -360,6 +390,7 @@ fn run_all(a: &App, t: &mut T, dir: &Path) {
     let ok = a.export_to(c::EXPORT_HTML_ASSETS, &dir.join("pics.html")).is_ok();
     t.check("encoded picture names are copied", ok && dir.join("pics_assets/p (1).png").is_file());
     t.check("other files are not gathered", !dir.join("pics_assets/secret.txt").exists());
+<<<<<<< Updated upstream
 
     // --- changes made by other programs ------------------------------------------
     let shared = dir.join("shared.md");
@@ -523,6 +554,8 @@ fn drawings(a: &App, t: &mut T, dir: &Path) {
     a.auto_answer.set(Some(IDNO.0));
     a.close_tab(a.cur.get());
     a.auto_answer.set(Some(IDOK.0));
+=======
+>>>>>>> Stashed changes
 }
 
 fn menu_has(a: &App, label: &str) -> bool {

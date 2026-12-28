@@ -303,7 +303,17 @@ pub fn analyze(src: &str) -> Vec<Line> {
             }
             _ => {}
         }
+<<<<<<< Updated upstream
         for (a, z) in highlights(&text, |p| code_ranges.iter().any(|r| r.contains(&(start + p)))) {
+=======
+        let mut from = 0;
+        while let Some(a) = text[from..].find("==").map(|p| p + from) {
+            let Some(z) = text[a + 2..].find("==").map(|p| p + a + 2) else { break };
+            from = z + 2;
+            if z == a + 2 || code_ranges.iter().any(|r| r.contains(&(start + a)) || r.contains(&(start + z))) {
+                continue;
+            }
+>>>>>>> Stashed changes
             b.add(start + a + 2..start + z, Style::Highlight);
             b.add(start + a..start + a + 2, Style::Marker);
             b.add(start + z..start + z + 2, Style::Marker);
@@ -312,6 +322,7 @@ pub fn analyze(src: &str) -> Vec<Line> {
     b.lines
 }
 
+<<<<<<< Updated upstream
 /// Byte offsets of the opening and closing `==` of each highlight in `text`.
 /// The marks must touch the words, so that `a == b` stays a comparison.
 /// `literal` rejects positions inside code.
@@ -337,6 +348,8 @@ pub fn highlights(text: &str, literal: impl Fn(usize) -> bool) -> Vec<(usize, us
     out
 }
 
+=======
+>>>>>>> Stashed changes
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -385,12 +398,15 @@ mod tests {
     }
 
     #[test]
+<<<<<<< Updated upstream
     fn comparisons_are_not_highlights() {
         assert!(highlights("if a == b or c == d", |_| false).is_empty());
         assert_eq!(highlights("a == b, ==yes== and ==two words==", |_| false), [(8, 13), (20, 31)]);
     }
 
     #[test]
+=======
+>>>>>>> Stashed changes
     fn hostile_input_does_not_panic() {
         for s in ["", "\n\n", "#", "**", "`", "$$", "==", "<u>", "> [!NOTE]\n> x", "|\n|-", "- \n  - ```\n", "😀**😀**"] {
             analyze(s);

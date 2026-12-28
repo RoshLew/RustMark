@@ -1,12 +1,29 @@
+<<<<<<< Updated upstream
 //! Clipboard, spelling and shell access.
 
 use windows::core::{w, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{HANDLE, HGLOBAL, HWND};
 use windows::Win32::Globalization::*;
+=======
+//! Clipboard, printing, spelling and shell access.
+
+use std::mem::{size_of, zeroed};
+use std::path::Path;
+
+use windows::core::{w, PCWSTR, PWSTR};
+use windows::Win32::Foundation::{HANDLE, HGLOBAL, HWND, RECT};
+use windows::Win32::Globalization::*;
+use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::Storage::Xps::{AbortDoc, EndDoc, EndPage, StartDocW, StartPage, DOCINFOW};
+>>>>>>> Stashed changes
 use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, IEnumString, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE};
 use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+<<<<<<< Updated upstream
+=======
+use windows::Win32::UI::Controls::RichEdit::{CHARRANGE, FORMATRANGE};
+>>>>>>> Stashed changes
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
@@ -41,6 +58,7 @@ pub fn shell_open(owner: HWND, target: &str, args: Option<&str>) {
 
 // --- clipboard ---------------------------------------------------------------
 
+<<<<<<< Updated upstream
 fn put(format: u32, bytes: &[u8]) -> bool {
     unsafe {
         let Ok(mem) = GlobalAlloc(GMEM_MOVEABLE, bytes.len()) else { return false };
@@ -51,19 +69,38 @@ fn put(format: u32, bytes: &[u8]) -> bool {
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), p, bytes.len());
         let _ = GlobalUnlock(mem);
         SetClipboardData(format, Some(HANDLE(mem.0))).is_ok()
+=======
+fn put(format: u32, bytes: &[u8]) {
+    unsafe {
+        let Ok(mem) = GlobalAlloc(GMEM_MOVEABLE, bytes.len()) else { return };
+        let p = GlobalLock(mem) as *mut u8;
+        if p.is_null() {
+            return;
+        }
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), p, bytes.len());
+        let _ = GlobalUnlock(mem);
+        let _ = SetClipboardData(format, Some(HANDLE(mem.0)));
+>>>>>>> Stashed changes
     }
 }
 
 /// Puts plain text, and optionally an HTML version of it, on the clipboard.
 pub fn copy(owner: HWND, text: &str, html: Option<&str>) -> bool {
+<<<<<<< Updated upstream
     let copied;
+=======
+>>>>>>> Stashed changes
     unsafe {
         if OpenClipboard(Some(owner)).is_err() {
             return false;
         }
         let _ = EmptyClipboard();
         let utf16: Vec<u8> = wide(&text.replace("\r\n", "\n").replace('\n', "\r\n")).iter().flat_map(|u| u.to_le_bytes()).collect();
+<<<<<<< Updated upstream
         copied = put(CF_UNICODETEXT, &utf16);
+=======
+        put(CF_UNICODETEXT, &utf16);
+>>>>>>> Stashed changes
         if let Some(h) = html {
             let mut bytes = rustmark_core::export::cf_html(h).into_bytes();
             bytes.push(0);
@@ -71,7 +108,11 @@ pub fn copy(owner: HWND, text: &str, html: Option<&str>) -> bool {
         }
         let _ = CloseClipboard();
     }
+<<<<<<< Updated upstream
     copied
+=======
+    true
+>>>>>>> Stashed changes
 }
 
 fn read(format: u32) -> Option<Vec<u8>> {
@@ -109,6 +150,82 @@ pub fn paste(owner: HWND) -> (Option<String>, Option<String>) {
     }
 }
 
+<<<<<<< Updated upstream
+=======
+// --- printing ----------------------------------------------------------------
+
+/// Prints the content of a RichEdit control. `output` writes to a file (used
+/// for PDF export). Margins are thousandths of an inch.
+pub fn print(hdc: HDC, edit: HWND, title: &str, margins: [i32; 4], output: Option<&Path>) -> Result<usize, String> {
+    let name = wide(title);
+    let out = output.map(|p| wide(&p.to_string_lossy()));
+    unsafe {
+        let cap = |i: GET_DEVICE_CAPS_INDEX| GetDeviceCaps(Some(hdc), i);
+        let (dx, dy) = (cap(LOGPIXELSX).max(1), cap(LOGPIXELSY).max(1));
+        let (pw_, ph) = (cap(PHYSICALWIDTH), cap(PHYSICALHEIGHT));
+        let page = RECT {
+            left: 0,
+            top: 0,
+            right: if pw_ > 0 { pw_ } else { cap(HORZRES) } * 1440 / dx,
+            bottom: if ph > 0 { ph } else { cap(VERTRES) } * 1440 / dy,
+        };
+        let m = margins.map(|v| v * 1440 / 1000);
+        let body = RECT { left: m[0], top: m[1], right: page.right - m[2], bottom: page.bottom - m[3] };
+        let di = DOCINFOW {
+            cbSize: size_of::<DOCINFOW>() as i32,
+            lpszDocName: pw(&name),
+            lpszOutput: out.as_ref().map_or(PCWSTR::null(), |o| pw(o)),
+            ..zeroed()
+        };
+        if StartDocW(hdc, &di) <= 0 {
+            return Err("The print job could not be started.".into());
+        }
+        let text_len = edit_text(edit).encode_utf16().count() as i32;
+        let mut fr: FORMATRANGE = zeroed();
+        fr.hdc = hdc;
+        fr.hdcTarget = hdc;
+        fr.rcPage = page;
+        let (mut pos, mut pages, mut failed) = (0, 0, false);
+        loop {
+            if StartPage(hdc) <= 0 {
+                failed = true;
+                break;
+            }
+            let _ = SetViewportOrgEx(hdc, -cap(PHYSICALOFFSETX), -cap(PHYSICALOFFSETY), None);
+            fr.rc = body;
+            fr.chrg = CHARRANGE { cpMin: pos, cpMax: text_len };
+            let next = send(edit, WM_FORMATRANGE, 1, &mut fr as *mut _ as isize) as i32;
+            if EndPage(hdc) <= 0 {
+                failed = true;
+                break;
+            }
+            pages += 1;
+            if next >= text_len || next <= pos || pages > 20_000 {
+                break;
+            }
+            pos = next;
+        }
+        send(edit, WM_FORMATRANGE, 0, 0);
+        if failed {
+            AbortDoc(hdc);
+        } else {
+            failed = EndDoc(hdc) <= 0;
+        }
+        if failed {
+            return Err("Printing failed before the document was complete.".into());
+        }
+        Ok(pages)
+    }
+}
+
+const WM_FORMATRANGE: u32 = windows::Win32::UI::WindowsAndMessaging::WM_USER + 57;
+
+pub fn pdf_printer() -> Option<HDC> {
+    let hdc = unsafe { CreateDCW(w!("WINSPOOL"), w!("Microsoft Print to PDF"), PCWSTR::null(), None) };
+    (!hdc.is_invalid()).then_some(hdc)
+}
+
+>>>>>>> Stashed changes
 // --- spelling ----------------------------------------------------------------
 
 pub struct Speller(ISpellChecker);

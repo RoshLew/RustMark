@@ -2,7 +2,10 @@
 //! formatting painted over it. The text is never changed by styling.
 
 use std::collections::hash_map::DefaultHasher;
+<<<<<<< Updated upstream
 use std::path::Path;
+=======
+>>>>>>> Stashed changes
 use std::ffi::c_void;
 use std::hash::{Hash, Hasher};
 use std::mem::{size_of, zeroed};
@@ -14,7 +17,10 @@ use windows::Win32::UI::Controls::RichEdit::*;
 use rustmark_core::config::Theme;
 use rustmark_core::md::{self, Block, Style};
 
+<<<<<<< Updated upstream
 use crate::render::{self, Space};
+=======
+>>>>>>> Stashed changes
 use crate::win::{edit_insert, edit_sel, edit_set_sel, edit_text, send, EM_GETCHARFORMAT, EM_GETMODIFY, EM_GETOLEINTERFACE, EM_GETSCROLLPOS, EM_SETCHARFORMAT, EM_SETEVENTMASK, EM_SETMODIFY, EM_SETPARAFORMAT, EM_SETSCROLLPOS};
 
 /// More changed lines than this are restyled in one go.
@@ -29,10 +35,13 @@ pub struct View<'a> {
     pub theme: &'a Theme,
     pub source: bool,
     pub focus: bool,
+<<<<<<< Updated upstream
     /// The folder that relative image addresses start from.
     pub base: Option<&'a Path>,
     /// Percent.
     pub zoom: u32,
+=======
+>>>>>>> Stashed changes
 }
 
 pub fn colour(rgb: u32) -> COLORREF {
@@ -277,6 +286,7 @@ fn set_format(h: HWND, a: usize, b: usize, cf: &CHARFORMAT2W) {
     send(h, EM_SETCHARFORMAT, SCF_SELECTION as usize, cf as *const _ as isize);
 }
 
+<<<<<<< Updated upstream
 /// A line with something drawn in its place keeps its text, too small and too
 /// faint to see, so that offsets and clicks still work.
 fn hidden_format(v: &View, block: Block) -> CHARFORMAT2W {
@@ -292,6 +302,12 @@ fn paragraph_format(v: &View, block: Block, space: Space) -> PARAFORMAT2 {
     let mut pf: PARAFORMAT2 = unsafe { zeroed() };
     pf.Base.cbSize = size_of::<PARAFORMAT2>() as u32;
     pf.Base.dwMask = PFM_STARTINDENT | PFM_OFFSET | PFM_SPACEAFTER | PFM_SPACEBEFORE | PFM_LINESPACING;
+=======
+fn paragraph_format(v: &View, block: Block) -> PARAFORMAT2 {
+    let mut pf: PARAFORMAT2 = unsafe { zeroed() };
+    pf.Base.cbSize = size_of::<PARAFORMAT2>() as u32;
+    pf.Base.dwMask = PFM_STARTINDENT | PFM_OFFSET | PFM_SPACEAFTER | PFM_SPACEBEFORE;
+>>>>>>> Stashed changes
     if !v.source {
         match block {
             Block::Quote(n) => pf.Base.dxStartIndent = 360 * i32::from(n),
@@ -301,6 +317,7 @@ fn paragraph_format(v: &View, block: Block, space: Space) -> PARAFORMAT2 {
             _ => {}
         }
     }
+<<<<<<< Updated upstream
     if space.hide {
         (pf.dySpaceBefore, pf.dySpaceAfter) = (0, 0);
     }
@@ -316,6 +333,13 @@ fn paragraph_format(v: &View, block: Block, space: Space) -> PARAFORMAT2 {
 
 fn paragraph(h: HWND, v: &View, block: Block, space: Space) {
     let pf = paragraph_format(v, block, space);
+=======
+    pf
+}
+
+fn paragraph(h: HWND, v: &View, block: Block) {
+    let pf = paragraph_format(v, block);
+>>>>>>> Stashed changes
     send(h, EM_SETPARAFORMAT, 0, &pf as *const _ as isize);
 }
 
@@ -384,6 +408,7 @@ pub fn restyle(h: HWND, v: &View, reveal: Option<usize>, cache: &mut Vec<u64>) {
         }
         a..=b
     });
+<<<<<<< Updated upstream
     let spaces = if live {
         render::plan(h, v, &text, &lines, reveal, focus.as_ref())
     } else {
@@ -391,13 +416,19 @@ pub fn restyle(h: HWND, v: &View, reveal: Option<usize>, cache: &mut Vec<u64>) {
         Default::default()
     };
     let space = |i: usize| spaces.get(&i).copied().unwrap_or_default();
+=======
+>>>>>>> Stashed changes
     let hashes: Vec<u64> = text
         .split('\n')
         .zip(&lines)
         .enumerate()
         .map(|(i, (t, l))| {
             let mut s = DefaultHasher::new();
+<<<<<<< Updated upstream
             (t, l.block, &l.spans, live && reveal == Some(i), focus.as_ref().is_some_and(|f| !f.contains(&i)), space(i)).hash(&mut s);
+=======
+            (t, l.block, &l.spans, live && reveal == Some(i), focus.as_ref().is_some_and(|f| !f.contains(&i))).hash(&mut s);
+>>>>>>> Stashed changes
             s.finish()
         })
         .collect();
@@ -412,7 +443,11 @@ pub fn restyle(h: HWND, v: &View, reveal: Option<usize>, cache: &mut Vec<u64>) {
         // Plain text needs no per-line work when everything changes.
         if !live && changed.len() == lines.len() && focus.is_none() {
             set_format(h, 0, total, &base_format(v, Block::Paragraph, false));
+<<<<<<< Updated upstream
             paragraph(h, v, Block::Paragraph, Space::default());
+=======
+            paragraph(h, v, Block::Paragraph);
+>>>>>>> Stashed changes
             return;
         }
         let mut pending = changed.clone();
@@ -423,6 +458,7 @@ pub fn restyle(h: HWND, v: &View, reveal: Option<usize>, cache: &mut Vec<u64>) {
             let last = changed.end - 1;
             for (i, l) in lines.iter().enumerate().take(last).skip(changed.start) {
                 let dimmed = focus.as_ref().is_some_and(|f| !f.contains(&i));
+<<<<<<< Updated upstream
                 let space = space(i);
                 let base = if space.hide { hidden_format(v, l.block) } else { base_format(v, l.block, dimmed) };
                 let pf = paragraph_format(v, l.block, space);
@@ -437,6 +473,12 @@ pub fn restyle(h: HWND, v: &View, reveal: Option<usize>, cache: &mut Vec<u64>) {
                     rtf.body.push_str("{\\fs2\\par }");
                     continue;
                 }
+=======
+                let base = base_format(v, l.block, dimmed);
+                let pf = paragraph_format(v, l.block);
+                rtf.body.push_str(&format!("\\pard\\li{}\\sb{}\\sa{}", pf.Base.dxStartIndent, pf.dySpaceBefore, pf.dySpaceAfter));
+                let line = &units[l.start..l.start + l.len];
+>>>>>>> Stashed changes
                 let mut at = 0;
                 for (from, to, cf) in runs(v, l, base, dimmed, reveal == Some(i)) {
                     rtf.run(&base, &line[at.min(from)..from]);
@@ -459,12 +501,20 @@ pub fn restyle(h: HWND, v: &View, reveal: Option<usize>, cache: &mut Vec<u64>) {
         for i in pending {
             let l = &lines[i];
             let dimmed = focus.as_ref().is_some_and(|f| !f.contains(&i));
+<<<<<<< Updated upstream
             let space = space(i);
             let base = if space.hide { hidden_format(v, l.block) } else { base_format(v, l.block, dimmed) };
             // Includes the line break so typed text inherits the line's style.
             set_format(h, l.start, l.start + l.len + 1, &base);
             paragraph(h, v, l.block, space);
             if l.spans.is_empty() || space.hide {
+=======
+            let base = base_format(v, l.block, dimmed);
+            // Includes the line break so typed text inherits the line's style.
+            set_format(h, l.start, l.start + l.len + 1, &base);
+            paragraph(h, v, l.block);
+            if l.spans.is_empty() {
+>>>>>>> Stashed changes
                 continue;
             }
             for (from, to, cf) in runs(v, l, base, dimmed, reveal == Some(i)) {

@@ -20,15 +20,21 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 [dependencies.windows]
 version = "0.61"
 features = [
+<<<<<<< Updated upstream
     "Data_Pdf",
     "Graphics_Imaging",
     "Storage",
     "Storage_Streams",
+=======
+>>>>>>> Stashed changes
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
+<<<<<<< Updated upstream
     "Win32_Graphics_GdiPlus",
+=======
+>>>>>>> Stashed changes
     "Win32_Graphics_Printing",
     "Win32_Storage_FileSystem",
     "Win32_Storage_Xps",

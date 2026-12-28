@@ -340,6 +340,7 @@ pub fn code_block(doc: &str, sel: (usize, usize), lang: &str) -> Change {
 pub fn fence_at(doc: &str, sel: (usize, usize)) -> Option<((usize, usize), (usize, usize))> {
     let at = byte_at(doc, sel.0);
     let mut pos = 0;
+<<<<<<< Updated upstream
     // Start, start of the content, fence character and length, language.
     let mut open: Option<(usize, usize, (u8, usize), usize)> = None;
     for line in doc.split_inclusive('\n') {
@@ -353,6 +354,19 @@ pub fn fence_at(doc: &str, sel: (usize, usize)) -> Option<((usize, usize), (usiz
             }
             // A closing fence is at least as long, with nothing after it.
             (Some((start, body, f, lang)), Some(g)) if f.0 == g.0 && g.1 >= f.1 && t[g.1..].trim().is_empty() => {
+=======
+    let mut open: Option<(usize, usize, &str, usize)> = None;
+    for line in doc.split_inclusive('\n') {
+        let text = line.trim_end_matches('\n');
+        let t = text.trim_start();
+        let fence = ["```", "~~~"].into_iter().find(|f| t.starts_with(f));
+        match (open, fence) {
+            (None, Some(f)) => {
+                let lang = pos + text.len() - t.len() + 3;
+                open = Some((pos, pos + line.len(), f, lang));
+            }
+            (Some((start, body, f, lang)), Some(g)) if f == g => {
+>>>>>>> Stashed changes
                 if at >= start && at <= pos + text.len() {
                     let lang_end = doc[lang..].find('\n').map_or(doc.len(), |p| lang + p);
                     return Some(((body, pos.saturating_sub(1).max(body)), (lang, lang_end)));
@@ -776,6 +790,7 @@ mod tests {
     }
 
     #[test]
+<<<<<<< Updated upstream
     fn long_fences_hold_shorter_ones() {
         let d = "````md\n```\nx\n```\n````";
         let (body, lang) = fence_at(d, (11, 11)).unwrap();
@@ -783,6 +798,8 @@ mod tests {
     }
 
     #[test]
+=======
+>>>>>>> Stashed changes
     fn unclosed_fence_is_still_code() {
         assert!(fence_at("```\n- a", (7, 7)).is_some());
     }

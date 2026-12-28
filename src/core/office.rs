@@ -6,7 +6,10 @@ use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
+<<<<<<< Updated upstream
 use crate::book::{self, Chapter};
+=======
+>>>>>>> Stashed changes
 use crate::export;
 use crate::md::options;
 
@@ -79,6 +82,7 @@ impl Docx {
 }
 
 pub fn docx(md: &str) -> io::Result<Vec<u8>> {
+<<<<<<< Updated upstream
     docx_chapters(&[md])
 }
 
@@ -97,6 +101,9 @@ pub fn docx_chapters(chapters: &[&str]) -> io::Result<Vec<u8>> {
 impl Docx {
     fn add(&mut self, md: &str) {
     let d = self;
+=======
+    let mut d = Docx::default();
+>>>>>>> Stashed changes
     let mut lists: Vec<Option<u64>> = Vec::new();
     let mut skip = false;
     for e in Parser::new_ext(md, options()) {
@@ -137,7 +144,10 @@ impl Docx {
                 }
                 Tag::TableRow => d.body.push_str("<w:tr>"),
                 Tag::MetadataBlock(_) => skip = true,
+<<<<<<< Updated upstream
                 Tag::FootnoteDefinition(name) => d.run(&format!("[{name}] "), false),
+=======
+>>>>>>> Stashed changes
                 _ => {}
             },
             Event::End(end) => match end {
@@ -177,7 +187,10 @@ impl Docx {
             Event::Code(t) | Event::InlineMath(t) => d.run(&t, true),
             Event::DisplayMath(t) => d.run(t.trim(), true),
             Event::SoftBreak => d.run(" ", false),
+<<<<<<< Updated upstream
             Event::FootnoteReference(name) => d.run(&format!("[{name}]"), false),
+=======
+>>>>>>> Stashed changes
             Event::HardBreak => d.runs.push_str("<w:r><w:br/></w:r>"),
             Event::TaskListMarker(done) => d.run(if done { "☒ " } else { "☐ " }, false),
             Event::Rule => d.body.push_str("<w:p><w:pPr><w:pBdr><w:bottom w:val=\"single\" w:sz=\"6\"/></w:pBdr></w:pPr></w:p>"),
@@ -185,10 +198,14 @@ impl Docx {
         }
     }
     d.end_paragraph();
+<<<<<<< Updated upstream
     }
 
     fn package(self) -> io::Result<Vec<u8>> {
     let d = self;
+=======
+
+>>>>>>> Stashed changes
     let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
     let head = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
     let document = format!("{head}<w:document {ns}><w:body>{}<w:sectPr/></w:body></w:document>", d.body);
@@ -218,13 +235,17 @@ impl Docx {
         ("word/styles.xml", &styles),
         ("word/_rels/document.xml.rels", &rel("styles.xml", "styles")),
     ])
+<<<<<<< Updated upstream
     }
+=======
+>>>>>>> Stashed changes
 }
 
 pub fn epub(md: &str, title: &str) -> io::Result<Vec<u8>> {
     // Images are not packaged, so keep their addresses as they are. Raw HTML in
     // the document can make the page invalid XHTML; most readers cope.
     let body = export::body_html(md, |u| u.to_owned());
+<<<<<<< Updated upstream
     epub_pages(title, &[Page { file: "text.xhtml".into(), title: title.into(), depth: 0, body }])
 }
 
@@ -292,6 +313,22 @@ fn epub_pages(title: &str, pages: &[Page]) -> io::Result<Vec<u8>> {
     .chain(pages.iter().map(|p| (format!("OEBPS/{}", p.file), xhtml(&xml(&p.title), &p.body))))
     .collect();
     zip(&files.iter().map(|(n, d)| (n.as_str(), d.as_str())).collect::<Vec<_>>())
+=======
+    let title = xml(title);
+    let head = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
+    let page = format!("{head}<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>{title}</title><style>{}</style></head><body>{body}</body></html>", xml(export::DEFAULT_CSS));
+    let nav = format!("{head}<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\"><head><title>{title}</title></head><body><nav epub:type=\"toc\"><ol><li><a href=\"text.xhtml\">{title}</a></li></ol></nav></body></html>");
+    let id = title.bytes().chain(md.bytes()).fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
+    let opf = format!("{head}<package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"id\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"id\">rustmark-{id:016x}</dc:identifier><dc:title>{title}</dc:title><dc:language>en</dc:language><meta property=\"dcterms:modified\">2000-01-01T00:00:00Z</meta></metadata><manifest><item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/><item id=\"text\" href=\"text.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"text\"/></spine></package>");
+    let container = format!("{head}<container version=\"1.0\" xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\"><rootfiles><rootfile full-path=\"OEBPS/book.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>");
+    zip(&[
+        ("mimetype", "application/epub+zip"),
+        ("META-INF/container.xml", &container),
+        ("OEBPS/book.opf", &opf),
+        ("OEBPS/nav.xhtml", &nav),
+        ("OEBPS/text.xhtml", &page),
+    ])
+>>>>>>> Stashed changes
 }
 
 #[cfg(test)]
@@ -327,6 +364,7 @@ mod tests {
         assert_eq!(x.matches("w:val=\"Quote\"").count(), 2, "{x}");
         assert_eq!(x.matches("<w:gridCol").count(), 2, "{x}");
     }
+<<<<<<< Updated upstream
 
     #[test]
     fn docx_keeps_footnote_numbers() {
@@ -344,4 +382,6 @@ mod tests {
         let x = read(docx_chapters(&["# A", "# B"]).unwrap(), "word/document.xml");
         assert_eq!((x.matches("w:type=\"page\"").count(), x.matches("Heading1").count()), (1, 2), "{x}");
     }
+=======
+>>>>>>> Stashed changes
 }
