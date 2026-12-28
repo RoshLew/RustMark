@@ -51,14 +51,15 @@ and restyling after a keystroke takes about 18 ms. Documents over 600,000 bytes 
 
 ## Verification
 
-- `cargo test`: 59 unit tests pass.
-- `rustmark.exe --selftest`: 129 checks pass against the real window.
+- `cargo test`: 61 unit tests pass.
+- `rustmark.exe --selftest`: 136 checks pass against the real window.
 - `cargo clippy --all-targets`: no warnings.
 - Screenshots of the Light and Dark themes, including sidebar and toolbar.
 - Messages sent to the running app: list continuation, heading and bold
   commands, save, and Unicode preserved in the saved file.
 
-**Not tested by hand:** reloading on switching back from another program,
+**Not tested by hand:** pasting a picture from the real clipboard, dragging
+picture files onto the window, reloading on switching back from another program,
 cancelling the "Print to PDF" file prompt, the Book menu and its dialogs, the
 book contents sidebar with the mouse, the search results list, printing a book, the file, print and page setup dialogs, printing on a
 real printer, find and replace dialog, spelling menu, clicking task boxes and
@@ -71,6 +72,9 @@ e-book reader.
 - All menus in the specification, tabs, multiple windows, recent items,
   Open Quickly, sidebar (files, tree, outline), toolbar, status bar.
 - Live preview and source mode; focus, typewriter and zen modes; zoom.
+- Paste or drag in pictures: a clipboard image, or image files copied or dropped
+  from Explorer. Files not already under the document's folder are copied to
+  `images` beside it. An unsaved document is saved first.
 - Table grids and local images drawn in live preview and the side-by-side
   preview.
 - Side-by-side view (View menu, Split button or Ctrl+Shift+/): source on the
@@ -104,6 +108,7 @@ e-book reader.
 | Math | Shown as styled source, not typeset. |
 | Diagrams | Shown as code blocks only; nothing is rendered. |
 | Copy Image | Greyed out. |
+| Pasted pictures | Pasted only when the clipboard holds no text. Pictures dragged from a web page are not taken. Save As to another folder does not move `images`. |
 | Image resize | Replaces the Markdown with an HTML `<img>` tag; the image commands then no longer act on it. |
 | PDF and print | Need Microsoft Edge. The window does not respond while Edge lays out the pages (limit 60 s). Math and diagrams are not typeset. |
 | EPUB | Images are not packaged. Raw HTML may produce invalid XHTML. |

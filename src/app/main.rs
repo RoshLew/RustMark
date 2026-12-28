@@ -1,19 +1,13 @@
 #![windows_subsystem = "windows"]
 
 mod app;
-<<<<<<< Updated upstream
 mod book;
-=======
->>>>>>> Stashed changes
 mod commands;
 mod dialogs;
 mod editor;
 mod files;
-<<<<<<< Updated upstream
 mod print;
 mod render;
-=======
->>>>>>> Stashed changes
 mod selftest;
 mod system;
 mod win;

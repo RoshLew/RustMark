@@ -10,9 +10,11 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::SystemTime;
 
+use windows::core::GUID;
 use windows::Win32::Foundation::{COLORREF, HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Graphics::GdiPlus::*;
+use windows::Win32::System::Com::{STREAM_SEEK_END, STREAM_SEEK_SET};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, HideCaret, ShowCaret};
@@ -55,6 +57,34 @@ impl Drop for Picture {
             }
             GdipDisposeImage(self.image);
         }
+    }
+}
+
+/// The picture in `bytes`, which may be in any format GDI+ reads, as a PNG file.
+pub fn to_png(bytes: &[u8]) -> Option<Vec<u8>> {
+    const PNG: GUID = GUID::from_u128(0x557cf406_1a04_11d3_9a73_0000f81ef32e);
+    if !gdiplus() {
+        return None;
+    }
+    unsafe {
+        let from = SHCreateMemStream(Some(bytes))?;
+        let mut image = std::ptr::null_mut();
+        if GdipLoadImageFromStream(&from, &mut image) != Ok || image.is_null() {
+            return None;
+        }
+        // Frees the image on every way out.
+        let _owner = Picture { image, width: 0, height: 0, scaled: RefCell::default() };
+        let to = SHCreateMemStream(None)?;
+        if GdipSaveImageToStream(image, &to, &PNG, std::ptr::null()) != Ok {
+            return None;
+        }
+        let mut size = 0;
+        to.Seek(0, STREAM_SEEK_END, Some(&mut size)).ok()?;
+        to.Seek(0, STREAM_SEEK_SET, None).ok()?;
+        let mut png = vec![0u8; usize::try_from(size).ok()?];
+        let mut read = 0;
+        to.Read(png.as_mut_ptr().cast(), u32::try_from(png.len()).ok()?, Some(&mut read)).ok().ok()?;
+        (read as usize == png.len()).then_some(png)
     }
 }
 

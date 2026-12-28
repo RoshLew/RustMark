@@ -3,26 +3,21 @@
 
 use std::path::Path;
 
-<<<<<<< Updated upstream
+use rustmark_core::files;
+
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     CreateCompatibleBitmap, CreateCompatibleDC, CreateDCW, DeleteDC, DeleteObject, GetDC, GetPixel, PatBlt, ReleaseDC, SelectObject, WHITENESS,
 };
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-=======
-use windows::Win32::Foundation::{POINT, RECT};
->>>>>>> Stashed changes
 use windows::Win32::UI::Controls::RichEdit::{CFE_BOLD, CFE_HIDDEN};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use crate::app::{self, App, Side};
+use crate::app::{self, App, Side, Source};
 use crate::commands as c;
 use crate::editor;
-<<<<<<< Updated upstream
 use crate::render;
-=======
->>>>>>> Stashed changes
 use crate::win::*;
 
 #[derive(Default)]
@@ -148,7 +143,6 @@ fn run_all(a: &App, t: &mut T, dir: &Path) {
     a.enter(false);
     t.eq("enter on an empty item ends it", a.source(), "- [ ] word\n".to_string());
 
-<<<<<<< Updated upstream
     set(a, "- kept");
     caret(a, 2);
     a.enter(false);
@@ -158,8 +152,6 @@ fn run_all(a: &App, t: &mut T, dir: &Path) {
     a.command(c::CODE_INDENT);
     t.eq("auto indent keeps odd whitespace", a.source(), "```\n    a\n\u{a0}b\n```".to_string());
 
-=======
->>>>>>> Stashed changes
     set(a, "");
     *a.auto_text.borrow_mut() = Some("2x3".into());
     a.command(c::TABLE_INSERT);
@@ -207,7 +199,6 @@ fn run_all(a: &App, t: &mut T, dir: &Path) {
         let ok = a.export_to(cmd, &p).is_ok() && std::fs::read(&p).is_ok_and(|b| b.starts_with(magic));
         t.check(&format!("export {name}"), ok);
     }
-<<<<<<< Updated upstream
     let pdf = dir.join("out.pdf");
     let exported = a.export_to(c::EXPORT_PDF, &pdf);
     t.eq("export PDF succeeds", exported, Ok(()));
@@ -228,28 +219,11 @@ fn run_all(a: &App, t: &mut T, dir: &Path) {
         }
         _ => println!("SKIP printing: no \"Microsoft Print to PDF\" printer"),
     }
-=======
-    let tabs = a.docs.borrow().len();
-    let pdf = dir.join("out.pdf");
-    match a.export_to(c::EXPORT_PDF, &pdf) {
-        Ok(()) => {
-            // The print spooler finishes the file after the call returns.
-            let ready = (0..100).any(|_| {
-                std::thread::sleep(std::time::Duration::from_millis(100));
-                std::fs::read(&pdf).is_ok_and(|b| b.starts_with(b"%PDF"))
-            });
-            t.check("export PDF", ready);
-        }
-        Err(e) => println!("SKIP PDF export: {e}"),
-    }
-    t.eq("printing leaves no extra tab", a.docs.borrow().len(), tabs);
->>>>>>> Stashed changes
     t.check("import HTML", a.import(&dir.join("out.html"), true) && a.source().contains("# Saved"));
     a.auto_answer.set(Some(IDNO.0));
     a.close_tab(a.cur.get());
     a.auto_answer.set(Some(IDOK.0));
 
-<<<<<<< Updated upstream
     // --- conversion by MarkItDown --------------------------------------------------
     if rustmark_core::convert::find("").is_some() {
         let docx = dir.join("out.docx");
@@ -265,8 +239,6 @@ fn run_all(a: &App, t: &mut T, dir: &Path) {
         println!("SKIP conversion: markitdown.exe was not found");
     }
 
-=======
->>>>>>> Stashed changes
     // --- navigation and view ------------------------------------------------------
     set(a, "# A\n\ntext\n\n## B\n\nmore\n\n# C");
     a.show_side(Side::Outline);
@@ -390,7 +362,6 @@ fn run_all(a: &App, t: &mut T, dir: &Path) {
     let ok = a.export_to(c::EXPORT_HTML_ASSETS, &dir.join("pics.html")).is_ok();
     t.check("encoded picture names are copied", ok && dir.join("pics_assets/p (1).png").is_file());
     t.check("other files are not gathered", !dir.join("pics_assets/secret.txt").exists());
-<<<<<<< Updated upstream
 
     // --- changes made by other programs ------------------------------------------
     let shared = dir.join("shared.md");
@@ -450,6 +421,7 @@ fn run_all(a: &App, t: &mut T, dir: &Path) {
     t.check("a book file is not overwritten by an export", a.export_book_to(c::BOOK_HTML, &root.join("src/two.md")).is_err());
     // --- tables and images -------------------------------------------------------
     drawings(a, t, dir);
+    pictures(a, t, dir);
 }
 
 /// A 24-bit BMP of one colour.
@@ -554,8 +526,42 @@ fn drawings(a: &App, t: &mut T, dir: &Path) {
     a.auto_answer.set(Some(IDNO.0));
     a.close_tab(a.cur.get());
     a.auto_answer.set(Some(IDOK.0));
-=======
->>>>>>> Stashed changes
+}
+
+fn pictures(a: &App, t: &mut T, dir: &Path) {
+    let away = dir.join("elsewhere");
+    let home = dir.join("notes");
+    std::fs::create_dir_all(&away).ok();
+    std::fs::create_dir_all(&home).ok();
+    let photo = away.join("my photo.bmp");
+    std::fs::write(&photo, bitmap(20, 10, [255, 0, 0])).ok();
+
+    a.new_tab();
+    a.auto_answer.set(Some(IDCANCEL.0));
+    a.add_pictures(vec![Source::File(photo.clone())], None);
+    t.eq("an unsaved document takes no picture if not saved", a.source(), String::new());
+    a.auto_answer.set(Some(IDOK.0));
+
+    set(a, "before\n\nafter");
+    t.check("save for pictures", a.write_file(a.cur.get(), &home.join("n.md")));
+    a.add_pictures(vec![Source::File(photo.clone())], Some(7));
+    t.eq("a picture from elsewhere is copied and linked", a.source(), "before\n![my photo](images/my%20photo.bmp)\nafter".to_string());
+    t.check("the copy is there", home.join("images/my photo.bmp").is_file());
+
+    set(a, "");
+    a.add_pictures(vec![Source::File(home.join("images/my photo.bmp"))], None);
+    t.eq("a picture already in the folder is not copied", std::fs::read_dir(home.join("images")).map_or(0, |d| d.count()), 1);
+
+    let file = bitmap(4, 3, [0, 255, 0]);
+    let png = render::to_png(&files::dib_to_bmp(&file[14..]).unwrap_or_default());
+    t.check("a clipboard bitmap becomes a PNG", png.as_ref().is_some_and(|p| p.starts_with(b"\x89PNG")));
+    set(a, "");
+    a.add_pictures(vec![Source::Png(png.unwrap_or_default())], None);
+    t.eq("a pasted picture is linked", a.source(), "![image](images/image.png)".to_string());
+    caret(a, 0);
+    a.auto_answer.set(Some(IDNO.0));
+    a.close_tab(a.cur.get());
+    a.auto_answer.set(Some(IDOK.0));
 }
 
 fn menu_has(a: &App, label: &str) -> bool {

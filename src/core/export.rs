@@ -1,14 +1,8 @@
 //! Markdown to HTML and plain text, plus document outline and statistics.
 
-<<<<<<< Updated upstream
 use pulldown_cmark::{CowStr, Event, HeadingLevel, LinkType, Parser, Tag, TagEnd};
 
 use crate::md::{highlights, options};
-=======
-use pulldown_cmark::{CowStr, Event, HeadingLevel, Parser, Tag, TagEnd};
-
-use crate::md::options;
->>>>>>> Stashed changes
 
 #[derive(Debug, PartialEq, Clone)]
 pub struct Heading {
@@ -72,16 +66,11 @@ pub fn toc(md: &str) -> String {
         .join("\n")
 }
 
-<<<<<<< Updated upstream
 pub(crate) fn escape(s: &str) -> String {
-=======
-fn escape(s: &str) -> String {
->>>>>>> Stashed changes
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
 /// The body of the document as HTML. `image` may rewrite image addresses.
-<<<<<<< Updated upstream
 pub fn body_html(md: &str, image: impl FnMut(&str) -> String) -> String {
     render(md, "", image, |url| url.to_owned())
 }
@@ -93,10 +82,6 @@ pub fn render(md: &str, prefix: &str, mut image: impl FnMut(&str) -> String, mut
     for h in &mut headings {
         h.slug.insert_str(0, prefix);
     }
-=======
-pub fn body_html(md: &str, mut image: impl FnMut(&str) -> String) -> String {
-    let headings = outline(md);
->>>>>>> Stashed changes
     let mut next = 0;
     let mut in_code = false;
     let mut events: Vec<Event> = Vec::new();
@@ -111,7 +96,6 @@ pub fn body_html(md: &str, mut image: impl FnMut(&str) -> String) -> String {
                 let dest_url = CowStr::from(image(&dest_url));
                 events.push(Event::Start(Tag::Image { link_type, dest_url, title, id }));
             }
-<<<<<<< Updated upstream
             Event::Start(Tag::Link { link_type, dest_url, title, id }) => {
                 // An e-mail address gets its "mailto:" from the writer.
                 let dest_url = if link_type == LinkType::Email { dest_url } else { CowStr::from(link(&dest_url)) };
@@ -119,8 +103,6 @@ pub fn body_html(md: &str, mut image: impl FnMut(&str) -> String) -> String {
             }
             Event::FootnoteReference(name) => events.push(Event::FootnoteReference(format!("{prefix}{name}").into())),
             Event::Start(Tag::FootnoteDefinition(name)) => events.push(Event::Start(Tag::FootnoteDefinition(format!("{prefix}{name}").into()))),
-=======
->>>>>>> Stashed changes
             Event::Start(Tag::CodeBlock(k)) => {
                 in_code = true;
                 events.push(Event::Start(Tag::CodeBlock(k)));
@@ -132,7 +114,6 @@ pub fn body_html(md: &str, mut image: impl FnMut(&str) -> String) -> String {
             Event::Start(Tag::MetadataBlock(_)) => in_code = true,
             Event::End(TagEnd::MetadataBlock(_)) => in_code = false,
             Event::Text(t) if !in_code && t.contains("==") => {
-<<<<<<< Updated upstream
                 let marks = highlights(&t, |_| false);
                 if marks.is_empty() {
                     events.push(Event::Text(t));
@@ -145,18 +126,6 @@ pub fn body_html(md: &str, mut image: impl FnMut(&str) -> String) -> String {
                     }
                     html.push_str(&escape(&t[at..]));
                     events.push(Event::InlineHtml(html.into()));
-=======
-                let parts: Vec<&str> = t.split("==").collect();
-                if parts.len() >= 3 && parts.len() % 2 == 1 {
-                    let html: String = parts
-                        .iter()
-                        .enumerate()
-                        .map(|(i, p)| if i % 2 == 1 { format!("<mark>{}</mark>", escape(p)) } else { escape(p) })
-                        .collect();
-                    events.push(Event::InlineHtml(html.into()));
-                } else {
-                    events.push(Event::Text(t));
->>>>>>> Stashed changes
                 }
             }
             Event::Text(t) if !in_code && t.as_ref() == "TOC]" && matches!(events.last(), Some(Event::Text(p)) if p.as_ref() == "[") => {
@@ -227,10 +196,7 @@ h1,h2{border-bottom:1px solid #d0d7de;padding-bottom:.2em}
 code,pre{font-family:Consolas,monospace;background:#f6f8fa;border-radius:4px}code{padding:.1em .3em}pre{padding:1em;overflow:auto}pre code{padding:0}
 blockquote{border-left:4px solid #d0d7de;margin-left:0;padding-left:1em;color:#57606a}
 table{border-collapse:collapse}th,td{border:1px solid #d0d7de;padding:.3em .8em}
-<<<<<<< Updated upstream
 .chapter{margin-top:3em;break-before:page}
-=======
->>>>>>> Stashed changes
 img{max-width:100%}.math{font-family:'Cambria Math',serif;font-style:italic}
 ul.toc{list-style:none}.toc2{margin-left:1em}.toc3{margin-left:2em}.toc4{margin-left:3em}
 .markdown-alert-note{border-color:#0969da}.markdown-alert-tip{border-color:#1a7f37}.markdown-alert-important{border-color:#8250df}
@@ -244,7 +210,6 @@ pub fn page(title: &str, body: &str, css: &str) -> String {
     )
 }
 
-<<<<<<< Updated upstream
 /// A local path as a `file:` URL.
 pub fn file_url(path: &str) -> String {
     let path = path.strip_prefix(r"\\?\").unwrap_or(path);
@@ -293,10 +258,6 @@ pub fn plain(md: &str) -> String {
 
 /// `plain`, with or without footnote numbers: they are not words to count.
 fn words_of(md: &str, footnotes: bool) -> String {
-=======
-/// The words without any Markdown syntax.
-pub fn plain(md: &str) -> String {
->>>>>>> Stashed changes
     let mut out = String::new();
     let mut skip = false;
     let mut list: Vec<Option<u64>> = Vec::new();
@@ -311,11 +272,8 @@ pub fn plain(md: &str) -> String {
             Event::End(TagEnd::MetadataBlock(_)) => skip = false,
             Event::Text(t) | Event::Code(t) | Event::InlineMath(t) | Event::DisplayMath(t) if !skip => out.push_str(&t),
             Event::SoftBreak | Event::HardBreak => out.push('\n'),
-<<<<<<< Updated upstream
             Event::FootnoteReference(name) if footnotes => out.push_str(&format!("[{name}]")),
             Event::Start(Tag::FootnoteDefinition(name)) if footnotes => out.push_str(&format!("[{name}] ")),
-=======
->>>>>>> Stashed changes
             Event::Start(Tag::List(n)) => list.push(n),
             Event::End(TagEnd::Item) => newline(&mut out),
             Event::End(TagEnd::List(_)) => {
@@ -362,11 +320,7 @@ pub struct Stats {
 }
 
 pub fn stats(md: &str) -> Stats {
-<<<<<<< Updated upstream
     let text = words_of(md, false);
-=======
-    let text = plain(md);
->>>>>>> Stashed changes
     // Chinese and Japanese are not spaced, so each ideograph counts as a word.
     let ideograph = |c: char| matches!(c as u32, 0x3040..=0x30FF | 0x3400..=0x9FFF | 0xF900..=0xFAFF);
     let words = text
@@ -423,7 +377,6 @@ mod tests {
     }
 
     #[test]
-<<<<<<< Updated upstream
     fn footnote_numbers_are_exported_but_not_counted() {
         let md = "a[^1]\n\n[^1]: note";
         assert_eq!(plain(md), "a[1]\n\n[1] note");
@@ -431,8 +384,6 @@ mod tests {
     }
 
     #[test]
-=======
->>>>>>> Stashed changes
     fn outline_and_toc() {
         let md = "## A\n### B `c`\n## A";
         let o = outline(md);
@@ -452,7 +403,6 @@ mod tests {
     }
 
     #[test]
-<<<<<<< Updated upstream
     fn print_pages() {
         let paper = Paper { size: (8.27, 11.69), margins: [1.0, 0.5, 0.75, 0.25] };
         let h = print_page("t", "<a href=\"#a\">a</a>", paper, Some(r"C:\my docs\"), "file:///C:/tmp/p.html");
@@ -465,8 +415,6 @@ mod tests {
     }
 
     #[test]
-=======
->>>>>>> Stashed changes
     fn clipboard_header_offsets() {
         let s = cf_html("<b>é</b>");
         let get = |k: &str| s.split(k).nth(1).unwrap()[..10].parse::<usize>().unwrap();

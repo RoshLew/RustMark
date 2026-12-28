@@ -21,15 +21,12 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use rustmark_core::config::{self, Settings, Theme};
 use rustmark_core::edit::{self, Change, ListKind, Scope, TableOp};
 use rustmark_core::text::{Encoding, LineEnding};
-use rustmark_core::{export, md};
+use rustmark_core::{export, files, md};
 
 use crate::commands::{self as c};
 use crate::editor::{self, View};
-<<<<<<< Updated upstream
 use crate::render;
-=======
->>>>>>> Stashed changes
-use crate::system::{self, Speller};
+use crate::system::{self, Clip, Speller};
 use crate::win::{
     edit_insert, edit_sel, edit_set_sel, edit_text, from_wide, pw, send, wide, EM_CANREDO, EM_CANUNDO, EM_CHARFROMPOS, EM_EXLIMITTEXT, EM_GETMODIFY,
     EM_GETSCROLLPOS, EM_POSFROMCHAR, EM_REDO, EM_SCROLLCARET, EM_SETBKGNDCOLOR, EM_SETEVENTMASK, EM_SETMODIFY, EM_SETRECT, EM_SETSCROLLPOS,
@@ -38,6 +35,12 @@ use crate::win::{
 use crate::dialogs;
 
 pub const APP_NAME: &str = "RustMark";
+
+/// A picture to be put into a document.
+pub enum Source {
+    File(PathBuf),
+    Png(Vec<u8>),
+}
 
 const TIMER_STYLE: usize = 1;
 const TIMER_SYNC: usize = 2;
@@ -59,18 +62,14 @@ pub struct Doc {
     pub path: Option<PathBuf>,
     pub enc: Encoding,
     pub eol: LineEnding,
-<<<<<<< Updated upstream
     /// The file on disk as last read or written, to notice outside changes.
     pub stamp: Option<Stamp>,
     /// The document this unsaved text was converted from.
     pub source: Option<PathBuf>,
-=======
->>>>>>> Stashed changes
     /// Line signatures of what is currently styled on screen.
     cache: Rc<RefCell<Vec<u64>>>,
 }
 
-<<<<<<< Updated upstream
 impl Doc {
     /// The file the tab is named after: its own, or the one it will suggest.
     pub fn named(&self) -> Option<PathBuf> {
@@ -86,17 +85,12 @@ pub fn disk_stamp(path: &Path) -> Option<Stamp> {
     Some((m.modified().ok()?, m.len()))
 }
 
-=======
->>>>>>> Stashed changes
 #[derive(Clone, Copy, PartialEq)]
 pub enum Side {
     Outline,
     Files,
     Tree,
-<<<<<<< Updated upstream
     Book,
-=======
->>>>>>> Stashed changes
 }
 
 struct Find {
@@ -145,31 +139,19 @@ pub struct App {
     pub auto_answer: Cell<Option<i32>>,
     pub auto_text: RefCell<Option<String>>,
     pub last_message: RefCell<String>,
-<<<<<<< Updated upstream
-=======
-    /// Set while the temporary print copy is in front: the print dialogs pump
-    /// messages, and a restyle then would put the screen styling on paper.
-    pub printing: Cell<bool>,
->>>>>>> Stashed changes
 }
 
 #[derive(Clone, Debug)]
 pub enum Target {
     File(PathBuf),
     Line(usize),
-<<<<<<< Updated upstream
     /// A book chapter and its title; the file may not exist yet.
     Chapter(PathBuf, String),
-=======
->>>>>>> Stashed changes
     None,
 }
 
 thread_local! {
-<<<<<<< Updated upstream
     #[allow(clippy::missing_const_for_thread_local)] // it already is const
-=======
->>>>>>> Stashed changes
     static APP: RefCell<Option<Rc<App>>> = const { RefCell::new(None) };
 }
 
@@ -186,11 +168,7 @@ fn app_icon(metric: SYSTEM_METRICS_INDEX) -> HICON {
     unsafe {
         let size = GetSystemMetrics(metric);
         // MAKEINTRESOURCE(1)
-<<<<<<< Updated upstream
         let id = PCWSTR(std::ptr::without_provenance(1));
-=======
-        let id = PCWSTR(1 as *const u16);
->>>>>>> Stashed changes
         LoadImageW(Some(hinstance()), id, IMAGE_ICON, size, size, LR_SHARED)
             .map(|h| HICON(h.0))
             .unwrap_or_default()
@@ -263,10 +241,6 @@ pub fn create(files: &[String], visible: bool) -> Result<Rc<App>, String> {
             auto_answer: Cell::new(None),
             auto_text: RefCell::default(),
             last_message: RefCell::default(),
-<<<<<<< Updated upstream
-=======
-            printing: Cell::new(false),
->>>>>>> Stashed changes
         });
         APP.with(|x| *x.borrow_mut() = Some(a.clone()));
 
@@ -445,10 +419,7 @@ extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
                     let i = send(a.tabs.get(), TCM_GETCURSEL, 0, 0);
                     if i >= 0 {
                         a.select_tab(i as usize);
-<<<<<<< Updated upstream
                         a.sync_with_disk();
-=======
->>>>>>> Stashed changes
                     }
                 } else if nm.hwndFrom == a.tree.get() && nm.code == TVN_SELCHANGEDW {
                     let tv = &*(lp.0 as *const NMTREEVIEWW);
@@ -457,22 +428,21 @@ extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
                         a.activate(tv.itemNew.lParam.0 as usize);
                     }
                 } else if nm.code == EN_SELCHANGE {
-<<<<<<< Updated upstream
                     // Selecting repaints text without repainting what is drawn over it.
                     if render::any(nm.hwndFrom) {
                         render::invalidate(nm.hwndFrom);
                     }
-=======
->>>>>>> Stashed changes
                     a.schedule();
                 } else if nm.code == EN_DROPFILES {
                     let d = &*(lp.0 as *const ENDROPFILES);
-                    a.drop_files(HDROP(d.hDrop.0 as *mut _));
+                    // Pictures go where they were dropped; the preview has its own positions.
+                    let at = (nm.hwndFrom == a.edit()).then(|| d.cp.max(0) as usize);
+                    a.drop_files(HDROP(d.hDrop.0 as *mut _), at);
                 }
                 LRESULT(0)
             }
             WM_DROPFILES => {
-                a.drop_files(HDROP(wp.0 as *mut _));
+                a.drop_files(HDROP(wp.0 as *mut _), None);
                 LRESULT(0)
             }
             WM_TIMER => {
@@ -484,7 +454,6 @@ extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
                 }
                 LRESULT(0)
             }
-<<<<<<< Updated upstream
             // Back from another program, which may have changed the file.
             WM_ACTIVATEAPP => {
                 if wp.0 != 0 {
@@ -492,8 +461,6 @@ extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRE
                 }
                 LRESULT(0)
             }
-=======
->>>>>>> Stashed changes
             WM_SETTINGCHANGE => {
                 if a.settings.borrow().theme == "System" {
                     a.load_theme();
@@ -549,7 +516,6 @@ unsafe extern "system" fn tab_subclass(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPA
     unsafe { DefSubclassProc(hwnd, msg, wp, lp) }
 }
 
-<<<<<<< Updated upstream
 /// Passes a message to a RichEdit control, keeping tables and images on top.
 unsafe fn with_drawings(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if msg == WM_NCDESTROY {
@@ -581,8 +547,6 @@ unsafe fn with_drawings(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT
     r
 }
 
-=======
->>>>>>> Stashed changes
 unsafe extern "system" fn preview_subclass(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _id: usize, _data: usize) -> LRESULT {
     if let Some(a) = try_app() {
         match msg {
@@ -591,22 +555,14 @@ unsafe extern "system" fn preview_subclass(hwnd: HWND, msg: u32, wp: WPARAM, lp:
                 return LRESULT(0);
             }
             WM_LBUTTONUP => {
-<<<<<<< Updated upstream
                 let r = unsafe { with_drawings(hwnd, msg, wp, lp) };
-=======
-                let r = unsafe { DefSubclassProc(hwnd, msg, wp, lp) };
->>>>>>> Stashed changes
                 a.preview_clicked(unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0);
                 return r;
             }
             _ => {}
         }
     }
-<<<<<<< Updated upstream
     unsafe { with_drawings(hwnd, msg, wp, lp) }
-=======
-    unsafe { DefSubclassProc(hwnd, msg, wp, lp) }
->>>>>>> Stashed changes
 }
 
 unsafe extern "system" fn edit_subclass(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _id: usize, _data: usize) -> LRESULT {
@@ -634,22 +590,14 @@ unsafe extern "system" fn edit_subclass(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
                 return LRESULT(0);
             }
             WM_LBUTTONUP => {
-<<<<<<< Updated upstream
                 let r = unsafe { with_drawings(hwnd, msg, wp, lp) };
-=======
-                let r = unsafe { DefSubclassProc(hwnd, msg, wp, lp) };
->>>>>>> Stashed changes
                 a.clicked(lp, ctrl);
                 return r;
             }
             _ => {}
         }
     }
-<<<<<<< Updated upstream
     unsafe { with_drawings(hwnd, msg, wp, lp) }
-=======
-    unsafe { DefSubclassProc(hwnd, msg, wp, lp) }
->>>>>>> Stashed changes
 }
 
 impl App {
@@ -810,11 +758,8 @@ impl App {
                 let _ = KillTimer(Some(hwnd), TIMER_SYNC);
             }
         }
-<<<<<<< Updated upstream
         // Tables and images are sized to the width of the pane.
         self.schedule();
-=======
->>>>>>> Stashed changes
     }
 
     /// Centres the text in a readable column.
@@ -852,12 +797,8 @@ impl App {
         let p = self.preview.get();
         {
             let theme = self.theme.borrow();
-<<<<<<< Updated upstream
             let base = self.image_folder();
             let view = View { theme: &theme, source: false, focus: false, base: base.as_deref(), zoom: self.settings.borrow().zoom };
-=======
-            let view = View { theme: &theme, source: false, focus: false };
->>>>>>> Stashed changes
             let mut cache = self.preview_cache.borrow_mut();
             editor::mirror(p, text, &mut cache);
             editor::restyle(p, &view, None, &mut cache);
@@ -951,19 +892,12 @@ impl App {
 
     /// Brings styling, title, status bar and outline up to date.
     pub fn refresh(&self) {
-<<<<<<< Updated upstream
-=======
-        if self.printing.get() {
-            return;
-        }
->>>>>>> Stashed changes
         let Some(d) = self.doc(self.cur.get()) else { return };
         let text = edit_text(d.edit);
         let (line, col) = self.caret_position(&text);
         let (a, b) = edit_sel(d.edit);
         {
             let theme = self.theme.borrow();
-<<<<<<< Updated upstream
             let base = self.image_folder();
             let view = View {
                 theme: &theme,
@@ -972,9 +906,6 @@ impl App {
                 base: base.as_deref(),
                 zoom: self.settings.borrow().zoom,
             };
-=======
-            let view = View { theme: &theme, source: self.source_mode(), focus: self.focus_mode.get() };
->>>>>>> Stashed changes
             let mut cache = d.cache.borrow_mut();
             // While a selection is being dragged, leave hidden syntax as it is
             // so that the text does not jump under the mouse.
@@ -991,14 +922,11 @@ impl App {
         self.update_outline(&text);
     }
 
-<<<<<<< Updated upstream
     /// Where the current document's relative image addresses start.
     fn image_folder(&self) -> Option<PathBuf> {
         self.current().path.and_then(|p| p.parent().map(Path::to_path_buf))
     }
 
-=======
->>>>>>> Stashed changes
     pub fn restyle_all(&self) {
         for d in self.docs.borrow().iter() {
             d.cache.borrow_mut().clear();
@@ -1072,11 +1000,7 @@ impl App {
     fn tab_label(&self, i: usize) {
         let Some(d) = self.doc(i) else { return };
         let star = if self.is_modified(i) { "• " } else { "" };
-<<<<<<< Updated upstream
         let label = wide(&format!("{star}{}", name_of(&d.named())));
-=======
-        let label = wide(&format!("{star}{}", name_of(&d.path)));
->>>>>>> Stashed changes
         let item = TCITEMW { mask: TCIF_TEXT, pszText: PWSTR(label.as_ptr() as *mut _), ..unsafe { zeroed() } };
         send(self.tabs.get(), TCM_SETITEMW, i, &item as *const _ as isize);
     }
@@ -1085,11 +1009,7 @@ impl App {
         let i = self.cur.get();
         let Some(d) = self.doc(i) else { return };
         let star = if self.is_modified(i) { "• " } else { "" };
-<<<<<<< Updated upstream
         let t = wide(&format!("{star}{} - {APP_NAME}", name_of(&d.named())));
-=======
-        let t = wide(&format!("{star}{} - {APP_NAME}", name_of(&d.path)));
->>>>>>> Stashed changes
         unsafe {
             let _ = SetWindowTextW(self.hwnd.get(), pw(&t));
         }
@@ -1132,11 +1052,7 @@ impl App {
         from_wide(&buf)
     }
 
-<<<<<<< Updated upstream
     pub fn tree_add(&self, parent: HTREEITEM, label: &str, target: Target) -> HTREEITEM {
-=======
-    fn tree_add(&self, parent: HTREEITEM, label: &str, target: Target) -> HTREEITEM {
->>>>>>> Stashed changes
         let index = {
             let mut t = self.targets.borrow_mut();
             t.push(target);
@@ -1152,11 +1068,7 @@ impl App {
         HTREEITEM(send(self.tree.get(), TVM_INSERTITEMW, 0, &ins as *const _ as isize))
     }
 
-<<<<<<< Updated upstream
     pub fn tree_expand(&self, item: HTREEITEM) {
-=======
-    fn tree_expand(&self, item: HTREEITEM) {
->>>>>>> Stashed changes
         send(self.tree.get(), TVM_EXPAND, TVE_EXPAND.0 as usize, item.0);
     }
 
@@ -1196,12 +1108,9 @@ impl App {
             self.tree_add(TVI_ROOT, "Use File > Open Folder", Target::None);
             return;
         };
-<<<<<<< Updated upstream
         if self.side.get() == Side::Book {
             return self.fill_book();
         }
-=======
->>>>>>> Stashed changes
         let files = config::documents(&root, 3000);
         let relative = |p: &Path| p.strip_prefix(&root).unwrap_or(p).to_path_buf();
         if self.side.get() == Side::Files {
@@ -1244,16 +1153,10 @@ impl App {
     pub fn set_folder(&self, path: &Path) {
         let path = rustmark_core::files::canonical(path);
         config::remember(&mut self.settings.borrow_mut().recent_folders, &path);
-<<<<<<< Updated upstream
         let side = if rustmark_core::book::open(&path).is_some() { Side::Book } else { Side::Tree };
         *self.folder.borrow_mut() = Some(path);
         self.rebuild_menu();
         self.show_side(side);
-=======
-        *self.folder.borrow_mut() = Some(path);
-        self.rebuild_menu();
-        self.show_side(Side::Tree);
->>>>>>> Stashed changes
     }
 
     pub fn activate(&self, index: usize) {
@@ -1262,12 +1165,9 @@ impl App {
             Some(Target::File(p)) => {
                 let _ = self.open_path(&p);
             }
-<<<<<<< Updated upstream
             Some(Target::Chapter(p, title)) => {
                 self.open_chapter(&p, &title);
             }
-=======
->>>>>>> Stashed changes
             Some(Target::Line(line)) => {
                 self.goto_line(line);
                 self.focus_edit();
@@ -1324,11 +1224,7 @@ impl App {
         let edit = self.create_edit();
         let i = {
             let mut docs = self.docs.borrow_mut();
-<<<<<<< Updated upstream
             docs.push(Doc { edit, path: None, enc: Encoding::Utf8, eol: LineEnding::Crlf, stamp: None, source: None, cache: Rc::default() });
-=======
-            docs.push(Doc { edit, path: None, enc: Encoding::Utf8, eol: LineEnding::Crlf, cache: Rc::default() });
->>>>>>> Stashed changes
             docs.len() - 1
         };
         let label = wide("Untitled");
@@ -1383,11 +1279,7 @@ impl App {
             return true;
         }
         self.select_tab(i);
-<<<<<<< Updated upstream
         let name = name_of(&self.current().named());
-=======
-        let name = name_of(&self.current().path);
->>>>>>> Stashed changes
         let r = self.msgbox(&format!("Do you want to save changes to {name}?"), MB_YESNOCANCEL | MB_ICONWARNING);
         if r == IDYES.0 {
             self.save(i)
@@ -1475,18 +1367,12 @@ impl App {
         } else {
             None
         };
-<<<<<<< Updated upstream
         // Text after the caret belongs to the item too.
         let at = edit::byte_at(&text, edit_sel(self.edit()).0);
         let ends_line = text[at..].split('\n').next().is_none_or(|rest| rest.trim().is_empty());
         match marker {
             // Enter on an empty item ends the list.
             Some((len, _)) if body.len() == len && ends_line => {
-=======
-        match marker {
-            // Enter on an empty item ends the list.
-            Some((len, _)) if body.len() == len => {
->>>>>>> Stashed changes
                 let caret = edit_sel(self.edit()).0;
                 let start = caret - line.encode_utf16().count();
                 self.apply(Change { start, end: caret, text: String::new(), sel: (start, start) });
@@ -1619,10 +1505,80 @@ impl App {
     pub fn paste(&self, plain: bool) {
         let (text, html) = system::paste(self.hwnd.get());
         let in_code = edit::fence_at(&self.source(), edit_sel(self.edit())).is_some();
+        // Text wins: Word and Excel also offer a picture of what was copied.
+        if !plain && !in_code && text.is_none() && self.paste_picture() {
+            return;
+        }
         // Formatted content from elsewhere arrives as Markdown.
         let converted = html.filter(|_| !plain && !in_code && !self.source_mode()).and_then(|h| htmd::convert(&h).ok()).filter(|m| !m.trim().is_empty());
         if let Some(t) = converted.or(text) {
             self.insert(&t);
+        }
+    }
+
+    /// Inserts a picture or picture files from the clipboard, if it has any.
+    fn paste_picture(&self) -> bool {
+        let pictures = match system::paste_picture(self.hwnd.get()) {
+            Some(Clip::Files(paths)) => paths.into_iter().filter(|p| files::is_image(p)).map(Source::File).collect(),
+            Some(Clip::Png(png)) => vec![Source::Png(png)],
+            Some(Clip::Dib(dib)) => match files::dib_to_bmp(&dib).and_then(|bmp| render::to_png(&bmp)) {
+                Some(png) => vec![Source::Png(png)],
+                None => {
+                    self.error("The picture on the clipboard could not be read.");
+                    return true;
+                }
+            },
+            None => Vec::new(),
+        };
+        let found = !pictures.is_empty();
+        if found {
+            self.add_pictures(pictures, None);
+        }
+        found
+    }
+
+    /// Links the pictures into the document at `at`, or over the selection.
+    /// Those not already in its folder are copied to `images` beside it.
+    pub fn add_pictures(&self, pictures: Vec<Source>, at: Option<usize>) {
+        let i = self.cur.get();
+        if self.current().path.is_none() {
+            let ask = "Save the document first, so the picture has a folder to go in.";
+            if self.msgbox(ask, MB_OKCANCEL | MB_ICONINFORMATION) != IDOK.0 || !self.save(i) {
+                return;
+            }
+        }
+        let Some(dir) = self.current().path.and_then(|d| d.parent().map(Path::to_path_buf)) else { return };
+        let (mut links, mut failed) = (Vec::new(), Vec::new());
+        for picture in pictures {
+            let (label, stored) = match picture {
+                Source::Png(png) => ("pasted picture".to_owned(), files::add_file(&dir.join("images"), "image.png", &png)),
+                Source::File(p) => {
+                    let stored = if p.starts_with(&dir) {
+                        Ok(p.clone())
+                    } else {
+                        let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                        std::fs::read(&p).and_then(|bytes| files::add_file(&dir.join("images"), &name, &bytes))
+                    };
+                    (p.display().to_string(), stored)
+                }
+            };
+            match stored {
+                Ok(p) => {
+                    let url = export::path_destination(&p.strip_prefix(&dir).unwrap_or(&p).to_string_lossy());
+                    let alt = p.file_stem().map(|s| s.to_string_lossy().replace(['[', ']'], "")).unwrap_or_default();
+                    links.push(format!("![{alt}]({url})"));
+                }
+                Err(e) => failed.push(format!("{label}: {e}")),
+            }
+        }
+        if !links.is_empty() {
+            if let Some(at) = at {
+                edit_set_sel(self.edit(), at, at);
+            }
+            self.insert(&links.join("\n\n"));
+        }
+        if !failed.is_empty() {
+            self.error(&format!("Some pictures could not be added:\n\n{}", failed.join("\n")));
         }
     }
 
@@ -1919,10 +1875,7 @@ impl App {
         check(c::SHOW_FILES, s.sidebar && self.side.get() == Side::Files);
         check(c::SHOW_TREE, s.sidebar && self.side.get() == Side::Tree);
         check(c::SHOW_OUTLINE, s.sidebar && self.side.get() == Side::Outline);
-<<<<<<< Updated upstream
         check(c::BOOK_CONTENTS, s.sidebar && self.side.get() == Side::Book);
-=======
->>>>>>> Stashed changes
         check(c::TOGGLE_TOOLBAR, s.toolbar);
         check(c::TOGGLE_STATUS, s.status_bar);
         check(c::ON_TOP, s.always_on_top);
@@ -1958,17 +1911,17 @@ impl App {
         }
     }
 
-    fn drop_files(&self, h: HDROP) {
-        let mut paths = Vec::new();
+    fn drop_files(&self, h: HDROP, at: Option<usize>) {
+        let paths = system::dropped_paths(h);
         unsafe {
-            for i in 0..DragQueryFileW(h, u32::MAX, None) {
-                let mut buf = vec![0u16; DragQueryFileW(h, i, None) as usize + 1];
-                DragQueryFileW(h, i, Some(&mut buf));
-                paths.push(PathBuf::from(from_wide(&buf)));
-            }
             DragFinish(h);
         }
-        for p in paths {
+        // Pictures join the current document, before anything else changes tab.
+        let (pictures, others): (Vec<_>, Vec<_>) = paths.into_iter().partition(|p| p.is_file() && files::is_image(p));
+        if !pictures.is_empty() {
+            self.add_pictures(pictures.into_iter().map(Source::File).collect(), at);
+        }
+        for p in others {
             if p.is_dir() {
                 self.set_folder(&p);
             } else {
@@ -2027,10 +1980,7 @@ impl App {
                 self.refresh();
             }
             c::CUT => {
-<<<<<<< Updated upstream
                 // Only remove what really reached the clipboard.
-=======
->>>>>>> Stashed changes
                 if self.copy(c::COPY) {
                     self.insert("");
                 }
@@ -2245,10 +2195,7 @@ impl App {
                     MB_OK | MB_ICONINFORMATION,
                 );
             }
-<<<<<<< Updated upstream
             c::BOOK_NEW..=c::SEARCH_FILES => self.book_command(cmd),
-=======
->>>>>>> Stashed changes
             _ => self.file_command(cmd),
         }
     }
@@ -2273,12 +2220,8 @@ impl App {
             _ => {
                 // Tabs become four spaces and the common indent is removed.
                 let code = text[a..b].replace('\t', "    ");
-<<<<<<< Updated upstream
                 // Only spaces count, so that the cut never splits a character.
                 let common = code.lines().filter(|l| !l.trim().is_empty()).map(|l| l.len() - l.trim_start_matches(' ').len()).min().unwrap_or(0);
-=======
-                let common = code.lines().filter(|l| !l.trim().is_empty()).map(|l| l.len() - l.trim_start().len()).min().unwrap_or(0);
->>>>>>> Stashed changes
                 let out: Vec<&str> = code.split('\n').map(|l| l.get(common..).unwrap_or("")).collect();
                 let caret = u(a);
                 self.apply(Change { start: u(a), end: u(b), text: out.join("\n"), sel: (caret, caret) });
