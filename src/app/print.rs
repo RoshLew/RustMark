@@ -28,6 +28,8 @@ const A4: (f64, f64) = (8.268, 11.693);
 /// Finer printers gain nothing visible and need far more memory.
 const MAX_DPI: f64 = 300.0;
 const TIMEOUT: Duration = Duration::from_secs(60);
+/// How long Edge may take to start work after the program that was run exits.
+const HANDOVER: Duration = Duration::from_secs(10);
 
 fn edge() -> Option<PathBuf> {
     ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"]
@@ -74,8 +76,22 @@ fn run(edge: &Path, dir: &Path, page: impl FnOnce(&str) -> String) -> Result<Vec
         .stderr(Stdio::null())
         .spawn()
         .map_err(fail)?;
+    // Recent versions hand the work to another process and exit at once. Edge
+    // keeps this file in its profile for as long as it is really running.
+    let lock = dir.join("profile").join("lockfile");
     let start = Instant::now();
-    while child.try_wait().map_err(fail)?.is_none() {
+    let (mut exited, mut started) = (None, false);
+    loop {
+        if exited.is_none() {
+            exited = child.try_wait().map_err(fail)?.map(|status| (Instant::now(), status.success()));
+        }
+        let running = lock.exists();
+        started |= running;
+        if let Some((at, success)) = exited {
+            if !running && (started || !success || pdf.exists() || at.elapsed() > HANDOVER) {
+                break;
+            }
+        }
         if start.elapsed() > TIMEOUT {
             let _ = child.kill();
             let _ = child.wait();

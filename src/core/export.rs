@@ -21,9 +21,15 @@ pub fn outline(md: &str) -> Vec<Heading> {
             Event::Start(Tag::Heading { level, .. }) => {
                 current = Some((level as u8, String::new(), md[..r.start].matches('\n').count()));
             }
-            Event::Text(t) | Event::Code(t) => {
+            Event::Text(t) | Event::Code(t) | Event::InlineMath(t) => {
                 if let Some(c) = &mut current {
                     c.1.push_str(&t);
+                }
+            }
+            // An underlined heading can run over several lines.
+            Event::SoftBreak | Event::HardBreak => {
+                if let Some(c) = &mut current {
+                    c.1.push(' ');
                 }
             }
             Event::End(TagEnd::Heading(_)) => {
@@ -212,8 +218,11 @@ pub fn page(title: &str, body: &str, css: &str) -> String {
 
 /// A local path as a `file:` URL.
 pub fn file_url(path: &str) -> String {
-    let path = path.strip_prefix(r"\\?\").unwrap_or(path);
-    let p = path_destination(path);
+    let path = match path.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => path.strip_prefix(r"\\?\").unwrap_or(path).to_owned(),
+    };
+    let p = path_destination(&path);
     match p.strip_prefix("//") {
         Some(share) => format!("file://{share}"),
         None => format!("file:///{p}"),
@@ -392,6 +401,12 @@ mod tests {
     }
 
     #[test]
+    fn outline_joins_lines_and_keeps_math() {
+        let o = outline("one\ntwo\n===\n\n# a $x$");
+        assert_eq!((o[0].text.as_str(), o[0].slug.as_str(), o[1].text.as_str()), ("one two", "one-two", "a x"));
+    }
+
+    #[test]
     fn link_destinations_round_trip() {
         let p = "my pics\\a (1) 100% #2.png";
         let d = path_destination(p);
@@ -412,6 +427,8 @@ mod tests {
         let h = print_page("t", "<a href=\"#a\">a</a>", paper, None, "file:///x");
         assert!(h.contains("href=\"#a\"") && !h.contains("<base"), "{h}");
         assert_eq!(file_url(r"\\server\share\a.png"), "file://server/share/a.png");
+        assert_eq!(file_url(r"\\?\UNC\server\share\a.png"), "file://server/share/a.png");
+        assert_eq!(file_url(r"\\?\C:\a.png"), "file:///C:/a.png");
     }
 
     #[test]
