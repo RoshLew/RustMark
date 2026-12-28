@@ -1,5 +1,6 @@
 # RustMark
 Markdown editor and viewer using Rust
+
 Download and run for Windows 10 & above > 
 
 A native Windows app: live preview, side-by-side view, tabs, outline and file
