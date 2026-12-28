@@ -1,7 +1,7 @@
 # RustMark
 Markdown editor and viewer using Rust
 
-Download and run for Windows 10 & above > https://github.com/RoshLew/RustMark/blob/18b34ef17bfce76c91cf69f2d155756f70f3d18e/target/release/rustmark.exe
+Download and run for Windows 10 & above > 
 
 A native Windows app: live preview, side-by-side view, tabs, outline and file
 sidebar, themes, mdBook-style book folders, search across files, and export to PDF, HTML, DOCX, EPUB and plain text.
