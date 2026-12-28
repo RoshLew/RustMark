@@ -21,11 +21,14 @@ fn zip(entries: &[(&str, &str)]) -> io::Result<Vec<u8>> {
     Ok(z.finish()?.into_inner())
 }
 
-/// Escapes text for XML, dropping characters XML cannot hold.
+/// Drops characters XML cannot hold, such as the form feeds of converted PDFs.
+fn xml_chars(s: &str) -> String {
+    s.chars().filter(|&c| (c >= ' ' || c == '\t' || c == '\n') && !matches!(c, '\u{fffe}' | '\u{ffff}')).collect()
+}
+
+/// Escapes text for XML.
 fn xml(s: &str) -> String {
-    s.chars()
-        .filter(|&c| c >= ' ' || c == '\t' || c == '\n')
-        .collect::<String>()
+    xml_chars(s)
         .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -42,12 +45,22 @@ struct Docx {
     bold: u32,
     italic: u32,
     strike: u32,
-    code: bool,
+    /// The text of the code block being read, which arrives in pieces.
+    code: Option<String>,
+    /// How many lists the current paragraph is inside.
+    list: u32,
+    /// `runs` holds a list item's bullet and nothing else yet.
+    bullet: bool,
 }
 
 impl Docx {
     fn run(&mut self, text: &str, mono: bool) {
+        self.bullet = false;
         let mut p = String::new();
+        // Word's schema wants the font before the other properties.
+        if mono {
+            p.push_str("<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\"/>");
+        }
         if self.bold > 0 {
             p.push_str("<w:b/>");
         }
@@ -56,9 +69,6 @@ impl Docx {
         }
         if self.strike > 0 {
             p.push_str("<w:strike/>");
-        }
-        if mono {
-            p.push_str("<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\"/>");
         }
         for (i, line) in text.split('\n').enumerate() {
             if i > 0 {
@@ -72,9 +82,19 @@ impl Docx {
         if self.runs.is_empty() {
             return;
         }
-        let style = self.style.as_deref().or((self.quote > 0).then_some("Quote")).map(|s| format!("<w:pPr><w:pStyle w:val=\"{s}\"/></w:pPr>")).unwrap_or_default();
+        let style = self.style.as_deref().or((self.quote > 0).then_some("Quote")).or((self.list > 0).then_some("List")).map(|s| format!("<w:pPr><w:pStyle w:val=\"{s}\"/></w:pPr>")).unwrap_or_default();
         self.body.push_str(&format!("<w:p>{style}{}</w:p>", self.runs));
         self.runs.clear();
+        self.bullet = false;
+    }
+
+    /// Ends the text of a list item before a block that follows it. A bullet
+    /// on its own stays, to share a line with the block.
+    fn start_block(&mut self) {
+        if !self.runs.is_empty() && !self.bullet {
+            self.end_paragraph();
+            self.style = None;
+        }
     }
 }
 
@@ -102,17 +122,25 @@ impl Docx {
     for e in Parser::new_ext(md, options()) {
         match e {
             Event::Start(tag) => match tag {
-                Tag::Heading { level, .. } => d.style = Some(format!("Heading{}", export::heading_level(level))),
+                Tag::Heading { level, .. } => {
+                    d.start_block();
+                    d.style = Some(format!("Heading{}", export::heading_level(level)));
+                }
                 Tag::Strong => d.bold += 1,
                 Tag::Emphasis => d.italic += 1,
                 Tag::Strikethrough => d.strike += 1,
                 Tag::CodeBlock(_) => {
-                    d.code = true;
+                    d.start_block();
+                    d.code = Some(String::new());
                     d.style = Some("Code".into());
                 }
-                Tag::BlockQuote(_) => d.quote += 1,
+                Tag::BlockQuote(_) => {
+                    d.start_block();
+                    d.quote += 1;
+                }
                 Tag::List(n) => {
                     d.end_paragraph();
+                    d.list += 1;
                     lists.push(n);
                 }
                 Tag::Item => {
@@ -126,8 +154,10 @@ impl Docx {
                         _ => "• ".to_owned(),
                     };
                     d.run(&format!("{pad}{bullet}"), false);
+                    d.bullet = true;
                 }
                 Tag::Table(columns) => {
+                    d.end_paragraph();
                     d.body.push_str("<w:tbl><w:tblPr><w:tblStyle w:val=\"TableGrid\"/><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr>");
                     d.body.push_str(&format!("<w:tblGrid>{}</w:tblGrid>", "<w:gridCol/>".repeat(columns.len())));
                 }
@@ -149,12 +179,14 @@ impl Docx {
                     d.style = None;
                 }
                 TagEnd::CodeBlock => {
+                    let code = d.code.take().unwrap_or_default();
+                    d.run(code.trim_end_matches('\n'), true);
                     d.end_paragraph();
-                    d.code = false;
                     d.style = None;
                 }
                 TagEnd::BlockQuote(_) => d.quote -= 1,
                 TagEnd::List(_) => {
+                    d.list -= 1;
                     lists.pop();
                 }
                 TagEnd::TableCell => {
@@ -170,17 +202,20 @@ impl Docx {
                 TagEnd::MetadataBlock(_) => skip = false,
                 _ => {}
             },
-            Event::Text(t) if !skip => {
-                let t = if d.code { t.trim_end_matches('\n') } else { &t };
-                d.run(t, d.code);
-            }
+            Event::Text(t) if !skip => match &mut d.code {
+                Some(code) => code.push_str(&t),
+                None => d.run(&t, false),
+            },
             Event::Code(t) | Event::InlineMath(t) => d.run(&t, true),
             Event::DisplayMath(t) => d.run(t.trim(), true),
             Event::SoftBreak => d.run(" ", false),
             Event::FootnoteReference(name) => d.run(&format!("[{name}]"), false),
             Event::HardBreak => d.runs.push_str("<w:r><w:br/></w:r>"),
             Event::TaskListMarker(done) => d.run(if done { "☒ " } else { "☐ " }, false),
-            Event::Rule => d.body.push_str("<w:p><w:pPr><w:pBdr><w:bottom w:val=\"single\" w:sz=\"6\"/></w:pBdr></w:pPr></w:p>"),
+            Event::Rule => {
+                d.end_paragraph();
+                d.body.push_str("<w:p><w:pPr><w:pBdr><w:bottom w:val=\"single\" w:sz=\"6\"/></w:pBdr></w:pPr></w:p>");
+            }
             _ => {}
         }
     }
@@ -252,7 +287,7 @@ struct Page {
 fn epub_pages(title: &str, pages: &[Page]) -> io::Result<Vec<u8>> {
     let title = xml(title);
     let head = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
-    let xhtml = |title: &str, body: &str| format!("{head}<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>{title}</title><style>{}</style></head><body>{body}</body></html>", xml(export::DEFAULT_CSS));
+    let xhtml = |title: &str, body: &str| format!("{head}<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>{title}</title><style>{}</style></head><body>{}</body></html>", xml(export::DEFAULT_CSS), xml_chars(body));
 
     // Nested lists that follow the chapter depths.
     let mut list = String::new();
@@ -326,6 +361,43 @@ mod tests {
         let x = read(docx("> a\n>\n> b\n\n| a | b |\n|---|---|\n| 1 | 2 |").unwrap(), "word/document.xml");
         assert_eq!(x.matches("w:val=\"Quote\"").count(), 2, "{x}");
         assert_eq!(x.matches("<w:gridCol").count(), 2, "{x}");
+    }
+
+    /// The style and text of each paragraph, with `/` for a line break.
+    fn paragraphs(md: &str) -> Vec<String> {
+        let x = read(docx(md).unwrap(), "word/document.xml");
+        x.split("<w:p>")
+            .skip(1)
+            .map(|p| {
+                let style = p.split("w:pStyle w:val=\"").nth(1).and_then(|s| s.split('"').next()).unwrap_or("-");
+                let text: String = p.replace("<w:br/>", "<w:t>/</w:t>").split("<w:t").skip(1).filter_map(|t| Some(t.split_once('>')?.1.split('<').next()?.to_owned())).collect();
+                format!("{style}:{text}")
+            })
+            .collect()
+    }
+
+    #[test]
+    fn docx_code_keeps_its_lines() {
+        for md in ["```\na\n\nb\n```", "    a\n\n    b\n", "> ```\n> a\n>\n> b\n> ```"] {
+            assert_eq!(paragraphs(md), ["Code:a//b"], "{md}");
+        }
+    }
+
+    #[test]
+    fn docx_blocks_in_list_items_are_apart() {
+        assert_eq!(paragraphs("- x\n  ```\n  a\n  b\n  ```\n  y"), ["List:• x", "Code:a/b", "List:y"]);
+        assert_eq!(paragraphs("- x\n  > q"), ["List:• x", "Quote:q"]);
+        assert_eq!(paragraphs("- x\n  # H"), ["List:• x", "Heading1:H"]);
+        assert_eq!(paragraphs("- # H\n- y"), ["Heading1:• H", "List:• y"]);
+        assert_eq!(paragraphs("- x\n  ***\n"), ["List:• x", "-:"]);
+        assert_eq!(paragraphs("- x\n\n  more\n\nend"), ["List:• x", "List:more", "-:end"]);
+        assert_eq!(paragraphs("- | a |\n  |---|\n  | 1 |"), ["List:• ", "-:a", "-:1"]);
+    }
+
+    #[test]
+    fn epub_drops_characters_xml_cannot_hold() {
+        let x = read(epub("a\u{c}b\u{ffff}", "t").unwrap(), "OEBPS/text.xhtml");
+        assert!(x.contains("<p>ab</p>"), "{x}");
     }
 
     #[test]
