@@ -1,2 +1,2 @@
 # RustMark
-Markdown editor &amp; viewer using Rust
+Markdown editor and viewer using Rust
