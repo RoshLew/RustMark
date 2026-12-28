@@ -107,7 +107,7 @@ pub fn paste(owner: HWND) -> (Option<String>, Option<String>) {
             return (None, None);
         }
         let text = read(CF_UNICODETEXT).map(|b| {
-            let u: Vec<u16> = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+            let u: Vec<u16> = b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
             from_wide(&u).replace("\r\n", "\n").replace('\r', "\n")
         });
         let html = read(RegisterClipboardFormatW(w!("HTML Format"))).and_then(|b| {

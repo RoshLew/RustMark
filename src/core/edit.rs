@@ -346,6 +346,8 @@ pub fn fence_at(doc: &str, sel: (usize, usize)) -> Option<((usize, usize), (usiz
         let text = line.trim_end_matches('\n');
         let t = text.trim_start();
         let fence = t.bytes().next().filter(|&c| c == b'`' || c == b'~').map(|c| (c, t.bytes().take_while(|&x| x == c).count())).filter(|f| f.1 >= 3);
+        // "```x```" on one line is a code span, not the start of a block.
+        let fence = fence.filter(|f| f.0 != b'`' || !t[f.1..].contains('`'));
         match (open, fence) {
             (None, Some(f)) => {
                 let lang = pos + text.len() - t.len() + f.1;
@@ -416,7 +418,7 @@ pub fn clear_format(doc: &str, sel: (usize, usize)) -> Change {
             .map(|s| (byte_at(doc, l.start + s.start), byte_at(doc, l.start + s.end)))
             .filter(|&(x, y)| &doc[x..y] == "==")
             .collect();
-        for pair in marks.chunks_exact(2) {
+        for pair in marks.as_chunks::<2>().0 {
             remove(pair[0], pair[1]);
         }
     }
@@ -780,6 +782,13 @@ mod tests {
         let d = "````md\n```\nx\n```\n````";
         let (body, lang) = fence_at(d, (11, 11)).unwrap();
         assert_eq!((&d[body.0..body.1], &d[lang.0..lang.1]), ("```\nx\n```", "md"));
+    }
+
+    #[test]
+    fn code_span_with_three_ticks_is_not_a_fence() {
+        let d = "```x``` is code\n\n- item";
+        assert_eq!(fence_at(d, (22, 22)), None);
+        assert!(fence_at("~~~a`b\nx\n~~~", (8, 8)).is_some());
     }
 
     #[test]

@@ -51,8 +51,9 @@ and restyling after a keystroke takes about 18 ms. Documents over 600,000 bytes 
 
 ## Verification
 
-- `cargo test`: 61 unit tests pass.
-- `rustmark.exe --selftest`: 136 checks pass against the real window.
+- `cargo test`: 66 unit tests pass.
+- `rustmark.exe --selftest`: 132 checks pass against the real window, with
+  Edge 159. Four more run when MarkItDown is installed.
 - `cargo clippy --all-targets`: no warnings.
 - Screenshots of the Light and Dark themes, including sidebar and toolbar.
 - Messages sent to the running app: list continuation, heading and bold

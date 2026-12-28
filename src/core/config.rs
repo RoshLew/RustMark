@@ -208,7 +208,7 @@ impl Theme {
 
     /// A theme file is `key=value` lines on top of a `base` built-in theme.
     pub fn parse(name: &str, text: &str) -> Theme {
-        let pairs: Vec<(&str, &str)> = text.lines().filter_map(|l| l.split_once('=')).map(|(k, v)| (k.trim(), v.trim())).collect();
+        let pairs: Vec<(&str, &str)> = text.trim_start_matches('\u{feff}').lines().filter_map(|l| l.split_once('=')).map(|(k, v)| (k.trim(), v.trim())).collect();
         let base = pairs.iter().find(|p| p.0 == "base").map_or("Light", |p| p.1);
         let mut t = Theme::built_in(base);
         t.name = name.into();
@@ -350,6 +350,7 @@ mod tests {
         let t = Theme::parse("Mine", "base=Dark\nbackground=#000000\nsize=999\ntext=zz");
         assert_eq!((t.background, t.size, t.dark), (0, 48, true));
         assert_eq!(t.text, Theme::built_in("Dark").text);
+        assert!(Theme::parse("Mine", "\u{feff}base=Dark").dark);
     }
 
     #[test]
