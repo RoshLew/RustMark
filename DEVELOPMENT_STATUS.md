@@ -17,6 +17,10 @@ knowledge of each toolkit. No prototypes were built to test the alternatives.
 | Tauri, Electron, web views | Excluded: the specification rules out a browser-based GUI. |
 | **windows-rs with RichEdit** | **Selected.** Native menus, dialogs, printing, IME, Unicode, accessibility and high DPI come from Windows. Small executable, nothing to install. |
 
+Printing and PDF export are the one exception to "no web views": the document
+is rendered to HTML and laid out by Microsoft Edge without a window. Edge ships
+with Windows, and the editor itself does not use it.
+
 Costs of the choice: Windows only, a lot of `unsafe` Win32 code, and RichEdit
 cannot draw images, table grids or typeset math inside editable text.
 
@@ -31,22 +35,25 @@ Switching between source and preview therefore cannot lose text.
 
 - `src/core/`: portable logic with unit tests (parsing to styled spans, editing
   commands, export, DOCX and EPUB writers, settings, themes, safe file saving).
-- `src/app/`: the Win32 application.
+- `src/app/`: the Win32 application. `print.rs` turns the HTML into a PDF with
+  Edge and draws its pages on the printer.
 
 Styling is applied in bulk as RTF with undo suspended. On the development
-machine a 116 KB document opens and styles in about 0.2 s, and restyling after
-a keystroke takes about 16 ms. Documents over 600,000 bytes are shown unstyled.
+machine, in a release build, a 116 KB document opens and styles in about 0.3 s,
+and restyling after a keystroke takes about 18 ms. Documents over 600,000 bytes are shown unstyled.
 
 ## Verification
 
-- `cargo test`: 41 unit tests pass.
-- `rustmark.exe --selftest`: 81 checks pass against the real window.
-- `cargo clippy --all-targets`: one style warning (a false positive), no errors.
+- `cargo test`: 59 unit tests pass.
+- `rustmark.exe --selftest`: 129 checks pass against the real window.
+- `cargo clippy --all-targets`: no warnings.
 - Screenshots of the Light and Dark themes, including sidebar and toolbar.
 - Messages sent to the running app: list continuation, heading and bold
   commands, save, and Unicode preserved in the saved file.
 
-**Not tested by hand:** the file, print and page setup dialogs, printing on a
+**Not tested by hand:** reloading on switching back from another program,
+cancelling the "Print to PDF" file prompt, the Book menu and its dialogs, the
+book contents sidebar with the mouse, the search results list, printing a book, the file, print and page setup dialogs, printing on a
 real printer, find and replace dialog, spelling menu, clicking task boxes and
 links, Zen and full screen, multi-monitor DPI changes, Windows 10, IME input.
 DOCX and EPUB files were checked for structure only, not opened in Word or an
@@ -60,8 +67,18 @@ e-book reader.
 - Side-by-side view (View menu, Split button or Ctrl+Shift+/): source on the
   left, preview on the right. Click in the preview to move the source caret there.
 - Paragraph, table, list, code fence, alert and inline formatting commands.
+- A file changed by another program is reloaded when you return to RustMark, if
+  it has no unsaved edits (Undo restores the old text). Otherwise saving asks
+  before overwriting.
+- Book folders in mdBook's layout (`SUMMARY.md`, `book.toml`): contents in the
+  sidebar, previous and next chapter, new book, and creating missing chapters.
+- Whole-book export to PDF, HTML, DOCX and EPUB, and printing. Links between
+  chapters work in HTML, PDF and EPUB.
+- Search in Folder (Ctrl+Shift+F) across all documents, including unsaved tabs.
 - Export to PDF, HTML, HTML with assets, plain text, DOCX and EPUB without
   external converters. Import of Markdown, HTML and plain text.
+- PDF, Word, PowerPoint, Excel, Outlook message and EPUB files open as unsaved
+  Markdown, converted by MarkItDown, which is installed separately.
 - Built-in themes (Light, Dark, GitHub, Minimal, Academic, Modern), System
   Default, and user `*.theme` files.
 
@@ -70,18 +87,22 @@ e-book reader.
 | Area | Current behaviour |
 | --- | --- |
 | Side-by-side view | The preview is read-only, the divider is fixed at half, and scrolling the preview does not scroll the source. |
+| Books | mdBook's `{{#include}}` and other preprocessors are not run; the directive is exported as written. Images inside raw HTML are not resolved. |
+| Search | One result per line, plain text, first 1,000 matches. |
 | Images | Not drawn in the editor. |
+| Conversion | Needs MarkItDown. The window does not respond while it runs (limit 120 s). Results vary with the source layout; scanned PDFs give no text and pictures are not extracted. |
 | Tables | Shown as monospaced Markdown, not a grid. |
 | Math | Shown as styled source, not typeset. |
 | Diagrams | Shown as code blocks only; nothing is rendered. |
 | Copy Image | Greyed out. |
 | Image resize | Replaces the Markdown with an HTML `<img>` tag; the image commands then no longer act on it. |
-| PDF and print | Print the styled editor view: tables appear as source and images are missing. PDF needs "Microsoft Print to PDF". |
+| PDF and print | Need Microsoft Edge. The window does not respond while Edge lays out the pages (limit 60 s). Math and diagrams are not typeset. |
 | EPUB | Images are not packaged. Raw HTML may produce invalid XHTML. |
-| DOCX | Basic styling; images are not embedded and links are not clickable. |
+| DOCX | Basic styling; images are not embedded and links are not clickable. Raw HTML is left out, including images resized in the editor. Highlight, underline, superscript and subscript are not applied. |
+| Plain text | Raw HTML is left out, including images resized in the editor. |
 | Preferences | Opens `settings.ini` in the editor; saving it applies it. There is no settings dialog. |
 | Menu and title areas | The menu bar, tabs, toolbar and status bar stay light in dark themes. |
-| Changes on disk | A file changed by another program is not detected; saving overwrites it. |
+| Changes on disk | Noticed on switching back to RustMark, changing tab or saving, not while it stays in the background. |
 | Distribution | No installer, file association or code signing. |
 
 ## Shortcut changes
@@ -99,6 +120,5 @@ The specification assigns two shortcuts twice:
 
 1. Draw images and table grids in live preview (likely needs a custom-drawn
    overlay or a different editing surface).
-2. Print and export PDF from the HTML rendering instead of the editor view.
-3. Embed images in DOCX and EPUB.
-4. Theme the menu bar, tabs and toolbar.
+2. Embed images in DOCX and EPUB, and make DOCX links clickable.
+3. Theme the menu bar, tabs and toolbar.
