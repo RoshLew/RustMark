@@ -22,7 +22,8 @@ is rendered to HTML and laid out by Microsoft Edge without a window. Edge ships
 with Windows, and the editor itself does not use it.
 
 Costs of the choice: Windows only, a lot of `unsafe` Win32 code, and RichEdit
-cannot draw images, table grids or typeset math inside editable text.
+cannot draw images, table grids or typeset math inside editable text. Images and
+table grids are therefore painted over the control; math is not typeset.
 
 ## Design
 
@@ -33,10 +34,16 @@ from the source and renders them. It scrolls to keep the caret's line, or the to
 line when the caret is out of view, level with the source.
 Switching between source and preview therefore cannot lose text.
 
+For tables and images, live preview hides the source lines or adds space below
+them, then draws over the control with GDI and GDI+. The source shows again while
+the caret is on it. An image that shares its line with text is drawn below it.
+
 - `src/core/`: portable logic with unit tests (parsing to styled spans, editing
-  commands, export, DOCX and EPUB writers, settings, themes, safe file saving).
-- `src/app/`: the Win32 application. `print.rs` turns the HTML into a PDF with
-  Edge and draws its pages on the printer.
+  commands, export, DOCX and EPUB writers, settings, themes, safe file saving,
+  and finding the tables and images to draw).
+- `src/app/`: the Win32 application. `render.rs` draws tables and images;
+  `print.rs` turns the HTML into a PDF with Edge and draws its pages on the
+  printer.
 
 Styling is applied in bulk as RTF with undo suspended. On the development
 machine, in a release build, a 116 KB document opens and styles in about 0.3 s,
@@ -64,6 +71,8 @@ e-book reader.
 - All menus in the specification, tabs, multiple windows, recent items,
   Open Quickly, sidebar (files, tree, outline), toolbar, status bar.
 - Live preview and source mode; focus, typewriter and zen modes; zoom.
+- Table grids and local images drawn in live preview and the side-by-side
+  preview.
 - Side-by-side view (View menu, Split button or Ctrl+Shift+/): source on the
   left, preview on the right. Click in the preview to move the source caret there.
 - Paragraph, table, list, code fence, alert and inline formatting commands.
@@ -89,9 +98,9 @@ e-book reader.
 | Side-by-side view | The preview is read-only, the divider is fixed at half, and scrolling the preview does not scroll the source. |
 | Books | mdBook's `{{#include}}` and other preprocessors are not run; the directive is exported as written. Images inside raw HTML are not resolved. |
 | Search | One result per line, plain text, first 1,000 matches. |
-| Images | Not drawn in the editor. |
+| Images | Only local files are drawn; web, network (`\\server`) and `data:` addresses stay as text, as do files over 50 MB or 80 megapixels. Images inside table cells show as their alt text. |
 | Conversion | Needs MarkItDown. The window does not respond while it runs (limit 120 s). Results vary with the source layout; scanned PDFs give no text and pictures are not extracted. |
-| Tables | Shown as monospaced Markdown, not a grid. |
+| Tables | The grid cannot be edited directly: move the caret into the table to edit its source. Source mode and documents over 600,000 bytes show plain Markdown. |
 | Math | Shown as styled source, not typeset. |
 | Diagrams | Shown as code blocks only; nothing is rendered. |
 | Copy Image | Greyed out. |
@@ -118,7 +127,6 @@ The specification assigns two shortcuts twice:
 
 ## Suggested next steps
 
-1. Draw images and table grids in live preview (likely needs a custom-drawn
-   overlay or a different editing surface).
-2. Embed images in DOCX and EPUB, and make DOCX links clickable.
+1. Embed images in DOCX and EPUB, and make DOCX links clickable.
+2. Typeset math and render diagrams.
 3. Theme the menu bar, tabs and toolbar.
